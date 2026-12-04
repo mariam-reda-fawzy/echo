@@ -1,0 +1,6 @@
+{
+  "name": "SoundAware",
+  "description": "AI-powered environmental sound awareness accessibility app using on-device YAMNet and MediaPipe Tasks Audio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

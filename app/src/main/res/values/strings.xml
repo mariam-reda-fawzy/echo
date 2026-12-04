@@ -1,0 +1,81 @@
+<resources>
+    <string name="app_name">SoundAware</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_sounds">Sounds</string>
+    <string name="nav_my_sounds">My Sounds</string>
+    <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- My Sounds Screen -->
+    <string name="my_sounds_title">My Sounds</string>
+    <string name="my_sounds_subtitle">Record or import personal sounds to detect locally using on-device acoustic feature matching.</string>
+    <string name="action_add_custom_sound">Add Custom Sound</string>
+    <string name="my_sounds_empty_title">No Custom Sounds Yet</string>
+    <string name="my_sounds_empty_body">Record a sound with your microphone or import an audio clip—like your specific doorbell, appliance chime, or timer—to receive instant alerts.</string>
+    <string name="custom_sound_ready">Ready for detection</string>
+    <string name="custom_sound_not_ready">Sample unavailable</string>
+
+    <!-- Home Screen -->
+    <string name="home_title">Environmental Sound Awareness</string>
+    <string name="home_subtitle">On-device AI listens for important sounds around you and alerts you visually and through vibration.</string>
+    <string name="status_listening">Listening Active</string>
+    <string name="status_idle">Ready to Listen</string>
+    <string name="status_initializing">Preparing AI Model…</string>
+    <string name="status_downloading_model">Downloading YAMNet Model…</string>
+    <string name="action_start_listening">Start Listening</string>
+    <string name="action_stop_listening">Stop Listening</string>
+    <string name="action_retry">Retry Setup</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="last_detected_header">Last Detected Sound</string>
+    <string name="no_detections_yet_title">No sounds detected yet</string>
+    <string name="no_detections_yet_body">Tap Start Listening to begin real-time environmental monitoring on your device.</string>
+    <string name="mic_permission_required_title">Microphone Access Required</string>
+    <string name="mic_permission_required_body">SoundAware needs microphone permission to classify environmental sounds locally on your device. Audio is never saved or sent to the cloud.</string>
+    <string name="action_grant_permission">Grant Permission</string>
+    <string name="action_open_settings">Open App Settings</string>
+
+    <!-- Sounds Screen -->
+    <string name="sounds_screen_title">Sound Categories</string>
+    <string name="sounds_screen_subtitle">Choose which environmental sounds trigger alerts. Only selected categories will notify you.</string>
+    <string name="sounds_ai_capability_note">Powered by YAMNet (521 AudioSet classes). Categories marked Partial rely on general acoustic cues and explain where custom models are needed.</string>
+
+    <!-- History Screen -->
+    <string name="history_screen_title">Detection History</string>
+    <string name="history_filter_all">All</string>
+    <string name="history_clear_action">Clear History</string>
+    <string name="history_clear_dialog_title">Clear Detection History?</string>
+    <string name="history_clear_dialog_body">This permanently removes all saved sound detection records from your device.</string>
+    <string name="history_empty_title">No Detections Recorded</string>
+    <string name="history_empty_body">Recognized sounds will appear here with timestamps and confidence scores.</string>
+    <string name="history_empty_filter_body">No detections recorded for this sound category yet.</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_clear">Clear</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_screen_title">Settings</string>
+    <string name="settings_sensitivity_title">Recognition Sensitivity</string>
+    <string name="settings_sensitivity_desc">Adjust how confident the AI must be before alerting you. Higher sensitivity catches quieter sounds but may increase false alerts.</string>
+    <string name="settings_alerts_title">Alert Preferences</string>
+    <string name="settings_vibration_title">Vibration Alerts</string>
+    <string name="settings_vibration_desc">Vibrate with distinct haptic patterns when a selected sound is recognized.</string>
+    <string name="settings_notifications_title">Visual Notifications</string>
+    <string name="settings_notifications_desc">Display high-priority notifications with sound name and time.</string>
+    <string name="settings_test_vibration">Test Vibration</string>
+    <string name="settings_data_title">Detection Data</string>
+    <string name="settings_clear_history_title">Clear Detection History</string>
+    <string name="settings_clear_history_desc">Delete all locally stored detection logs.</string>
+    <string name="settings_privacy_title">Privacy &amp; On-Device AI</string>
+    <string name="settings_privacy_body">Your privacy is protected by design. SoundAware processes microphone audio exclusively on your Android device using Google MediaPipe Tasks Audio and the YAMNet neural network.\n\n• No audio is ever recorded, stored, or uploaded to external servers.\n• Sound recognition works completely offline once the YAMNet model is initialized.\n• Your selected categories and detection history remain private on your device.</string>
+    <string name="settings_about_title">About SoundAware</string>
+    <string name="settings_about_body">SoundAware is an AI-powered accessibility tool designed to help people with hearing difficulties stay aware of important environmental sounds.\n\nImportant Safety Notice: SoundAware is an assistive awareness companion and should not replace certified fire alarms, smoke detectors, or medical/life-safety alerting systems.</string>
+
+    <!-- Notifications & Service -->
+    <string name="channel_monitoring_name">Sound Monitoring Service</string>
+    <string name="channel_monitoring_desc">Shows when SoundAware is actively listening for environmental sounds.</string>
+    <string name="channel_alerts_name">Sound Detection Alerts</string>
+    <string name="channel_alerts_desc">High-priority alerts when an important environmental sound is detected.</string>
+    <string name="notification_monitoring_title">SoundAware is Listening</string>
+    <string name="notification_monitoring_body">Actively monitoring your environment on-device.</string>
+</resources>
