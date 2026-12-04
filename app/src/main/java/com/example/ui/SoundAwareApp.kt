@@ -20,10 +20,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +48,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -58,8 +61,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
+import com.example.data.local.CustomSoundEntity
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.MySoundsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SoundsScreen
 
@@ -84,6 +89,13 @@ private enum class TopLevelDestination(
         unselectedIcon = Icons.Outlined.GraphicEq,
         testTag = "nav_sounds"
     ),
+    MY_SOUNDS(
+        route = "my_sounds",
+        labelRes = R.string.nav_my_sounds,
+        selectedIcon = Icons.Rounded.RecordVoiceOver,
+        unselectedIcon = Icons.Outlined.RecordVoiceOver,
+        testTag = "nav_my_sounds"
+    ),
     HISTORY(
         route = "history",
         labelRes = R.string.nav_history,
@@ -100,6 +112,12 @@ private enum class TopLevelDestination(
     )
 }
 
+private sealed class PendingMicAction {
+    data object StartMonitoring : PendingMicAction()
+    data object StartCustomRecording : PendingMicAction()
+    data class StartLiveTest(val sound: CustomSoundEntity) : PendingMicAction()
+}
+
 @Composable
 fun SoundAwareApp(
     viewModel: SoundAwareViewModel,
@@ -114,6 +132,7 @@ fun SoundAwareApp(
         mutableStateOf(checkPermission(context, Manifest.permission.RECORD_AUDIO))
     }
     var micPermissionDenied by remember { mutableStateOf(false) }
+    var pendingMicAction by remember { mutableStateOf<PendingMicAction?>(null) }
 
     var hasNotificationPermission by remember {
         mutableStateOf(
@@ -148,37 +167,68 @@ fun SoundAwareApp(
         hasNotificationPermission = granted
     }
 
+    // Zero-permission Storage Access Framework picker for importing custom sound files
+    val audioFilePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            viewModel.importCustomAudioFile(uri)
+        }
+    }
+
     val micPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasMicPermission = granted
+        val action = pendingMicAction
+        pendingMicAction = null
         if (granted) {
             micPermissionDenied = false
-            // Request notification permission on Android 13+ if enabled and not yet granted
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                uiState.preferences.notificationsEnabled &&
-                !hasNotificationPermission
-            ) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            when (action) {
+                PendingMicAction.StartMonitoring, null -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        uiState.preferences.notificationsEnabled &&
+                        !hasNotificationPermission
+                    ) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    viewModel.startListening()
+                }
+                PendingMicAction.StartCustomRecording -> {
+                    viewModel.startCustomSampleRecording()
+                }
+                is PendingMicAction.StartLiveTest -> {
+                    viewModel.startLiveTestCustomSound(action.sound)
+                }
             }
-            viewModel.startListening()
         } else {
             micPermissionDenied = true
         }
     }
 
-    val onStartListeningRequested: () -> Unit = {
+    val ensureMicPermissionAndRun: (PendingMicAction) -> Unit = { action ->
         val micGranted = checkPermission(context, Manifest.permission.RECORD_AUDIO)
         hasMicPermission = micGranted
         if (micGranted) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                uiState.preferences.notificationsEnabled &&
-                !hasNotificationPermission
-            ) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            when (action) {
+                PendingMicAction.StartMonitoring -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        uiState.preferences.notificationsEnabled &&
+                        !hasNotificationPermission
+                    ) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    viewModel.startListening()
+                }
+                PendingMicAction.StartCustomRecording -> {
+                    viewModel.startCustomSampleRecording()
+                }
+                is PendingMicAction.StartLiveTest -> {
+                    viewModel.startLiveTestCustomSound(action.sound)
+                }
             }
-            viewModel.startListening()
         } else {
+            pendingMicAction = action
             micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
@@ -232,7 +282,9 @@ fun SoundAwareApp(
                                 label = {
                                     Text(
                                         text = stringResource(destination.labelRes),
-                                        style = MaterialTheme.typography.labelMedium
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
@@ -272,7 +324,9 @@ fun SoundAwareApp(
                                 label = {
                                     Text(
                                         text = stringResource(destination.labelRes),
-                                        style = MaterialTheme.typography.labelMedium
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 },
                                 colors = NavigationRailItemDefaults.colors(
@@ -298,9 +352,12 @@ fun SoundAwareApp(
                             uiState = uiState,
                             hasMicPermission = hasMicPermission,
                             micPermissionDeniedPermanently = micPermissionDenied,
-                            onStartListeningClick = onStartListeningRequested,
+                            onStartListeningClick = {
+                                ensureMicPermissionAndRun(PendingMicAction.StartMonitoring)
+                            },
                             onStopListeningClick = viewModel::stopListening,
                             onRequestMicPermission = {
+                                pendingMicAction = PendingMicAction.StartMonitoring
                                 micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                             },
                             onOpenAppSettings = openAppSettings,
@@ -320,6 +377,49 @@ fun SoundAwareApp(
                             enabledCategoryIds = uiState.preferences.enabledCategoryIds,
                             onToggleCategory = viewModel::setCategoryEnabled,
                             onSetAllCategories = viewModel::setAllCategoriesEnabled
+                        )
+                    }
+
+                    composable(TopLevelDestination.MY_SOUNDS.route) {
+                        MySoundsScreen(
+                            customSounds = uiState.customSounds,
+                            editorState = uiState.editorState,
+                            liveCustomTest = uiState.monitoring.liveCustomTest,
+                            playingCustomSoundId = uiState.playingCustomSoundId,
+                            onStartSampleRecording = {
+                                ensureMicPermissionAndRun(PendingMicAction.StartCustomRecording)
+                            },
+                            onStopSampleRecording = viewModel::stopCustomSampleRecording,
+                            onLaunchAudioImporter = {
+                                audioFilePickerLauncher.launch(arrayOf("audio/*"))
+                            },
+                            onPlayDraftSample = viewModel::playDraftSample,
+                            onSaveCustomSound = { existing, name, path, durationMs, sourceType, sigCsv, vib, notif, threshold, cooldown ->
+                                if (notif && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                                viewModel.saveCustomSound(
+                                    existing = existing,
+                                    name = name,
+                                    filePath = path,
+                                    durationMs = durationMs,
+                                    sourceType = sourceType,
+                                    signatureCsv = sigCsv,
+                                    vibrationEnabled = vib,
+                                    notificationEnabled = notif,
+                                    confidenceThreshold = threshold,
+                                    cooldownSeconds = cooldown
+                                )
+                            },
+                            onDismissEditor = viewModel::resetEditorAndResumeMonitoring,
+                            onToggleEnabled = viewModel::setCustomSoundEnabled,
+                            onDeleteCustomSound = viewModel::deleteCustomSound,
+                            onPlayCustomSound = viewModel::playCustomSoundSample,
+                            onStartLiveTest = { sound ->
+                                ensureMicPermissionAndRun(PendingMicAction.StartLiveTest(sound))
+                            },
+                            onStopLiveTest = viewModel::stopLiveTestCustomSound,
+                            onTriggerAlertPreview = viewModel::triggerCustomSoundAlertPreview
                         )
                     }
 
