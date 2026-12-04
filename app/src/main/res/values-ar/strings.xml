@@ -1,0 +1,268 @@
+<resources>
+    <string name="app_name">Echo</string>
+    <string name="app_tagline">وعيك بالأصوات، بكل وضوح</string>
+    <string name="brand_subtitle">رفيقك الذكي للأصوات</string>
+
+    <!-- Greetings -->
+    <string name="greeting_morning">صباح الخير</string>
+    <string name="greeting_afternoon">مساء الخير</string>
+    <string name="greeting_evening">مساء الخير</string>
+    <string name="greeting_welcome_subtitle">Echo جاهز لمساعدتك على ملاحظة الأصوات المهمة من حولك.</string>
+
+    <!-- Navigation (4 Main Tabs) -->
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_my_sounds">أصواتي</string>
+    <string name="nav_history">السجل</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <!-- Common Actions -->
+    <string name="action_start_listening">بدء الاستماع</string>
+    <string name="action_stop_listening">إيقاف الاستماع</string>
+    <string name="action_retry">إعادة المحاولة</string>
+    <string name="action_dismiss">إغلاق</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="action_clear">مسح</string>
+    <string name="action_delete">حذف</string>
+    <string name="action_save">حفظ الصوت</string>
+    <string name="action_update">حفظ التغييرات</string>
+    <string name="action_edit">تعديل</string>
+    <string name="action_play">تشغيل</string>
+    <string name="action_playing">جارٍ التشغيل…</string>
+    <string name="action_test">اختبار</string>
+    <string name="action_done">تم</string>
+    <string name="action_back">رجوع</string>
+    <string name="action_manage">إدارة</string>
+    <string name="action_view_all">عرض الكل</string>
+    <string name="action_enable_all">تفعيل الكل</string>
+    <string name="action_disable_all">إيقاف الكل</string>
+    <string name="action_grant_permission">السماح بالميكروفون</string>
+    <string name="action_open_settings">فتح الإعدادات</string>
+
+    <!-- Listening Status -->
+    <string name="status_listening">الاستماع نشط</string>
+    <string name="status_listening_desc">يستمع Echo الآن للأصوات التي اخترتها من حولك.</string>
+    <string name="status_idle">الاستماع متوقف</string>
+    <string name="status_idle_desc">اضغط على بدء الاستماع عندما تريد من Echo متابعة الأصوات حولك.</string>
+    <string name="status_initializing">جارٍ التجهيز…</string>
+    <string name="status_initializing_desc">جارٍ تهيئة التعرف على الأصوات على جهازك.</string>
+    <string name="status_downloading_model">جارٍ تجهيز مكتبة الأصوات…</string>
+    <string name="status_downloading_desc">جارٍ إعداد التعرف على الأصوات دون إنترنت على هاتفك. يحدث هذا مرة واحدة فقط.</string>
+    <string name="status_attention_needed">يلزم الانتباه</string>
+
+    <!-- Home Screen -->
+    <string name="home_monitored_section_title">الأصوات المُراقَبة</string>
+    <string name="home_monitored_summary">%1$d نشط</string>
+    <string name="home_no_sounds_warning_title">لا توجد أصوات مفعّلة</string>
+    <string name="home_no_sounds_warning_body">فعّل صوتًا واحدًا على الأقل في «أصواتي» ليتمكن Echo من تنبيهك.</string>
+    <string name="home_recent_detections_title">آخر الأصوات المكتشفة</string>
+    <string name="home_view_all_history">عرض كل السجل</string>
+    <string name="home_no_detections_title">لم يتم اكتشاف أصوات بعد</string>
+    <string name="home_no_detections_body">عندما يلتقط Echo صوتًا مهمًا، سيظهر هنا فورًا مع وقت الاكتشاف.</string>
+    <string name="mic_permission_required_title">مطلوب إذن الميكروفون</string>
+    <string name="mic_permission_required_body">يحتاج Echo إلى إذن الميكروفون للاستماع إلى الأصوات من حولك. يبقى الصوت خاصًا على هاتفك ولا يتم إرساله أبدًا.</string>
+    <string name="home_sound_level_active">يتم التقاط صوت محيط بك</string>
+    <string name="home_sound_level_quiet">يستمع بهدوء…</string>
+
+    <!-- Sound Type Badges -->
+    <string name="badge_predefined">مدمج</string>
+    <string name="badge_custom">مخصص</string>
+    <string name="badge_urgent">مهم</string>
+
+    <!-- Predefined Sound Categories -->
+    <string name="sound_doorbell_name">جرس الباب</string>
+    <string name="sound_doorbell_desc">رنّات وأجراس الباب الأمامي.</string>
+    <string name="sound_doorbell_alert_title">جرس الباب</string>
+    <string name="sound_doorbell_alert_msg">قد يكون هناك شخص عند الباب.</string>
+
+    <string name="sound_smoke_alarm_name">إنذار الدخان</string>
+    <string name="sound_smoke_alarm_desc">أجهزة إنذار الحريق وكواشف الدخان وصفارات الطوارئ.</string>
+    <string name="sound_smoke_alarm_alert_title">إنذار الدخان</string>
+    <string name="sound_smoke_alarm_alert_msg">تم سماع صوت إنذار دخان أو حريق بالقرب منك. يُرجى التحقق فورًا.</string>
+
+    <string name="sound_baby_crying_name">بكاء طفل</string>
+    <string name="sound_baby_crying_desc">صوت بكاء أو نداء طفل رضيع بالقرب منك.</string>
+    <string name="sound_baby_crying_alert_title">بكاء طفل</string>
+    <string name="sound_baby_crying_alert_msg">تم سماع صوت بكاء طفل بالقرب منك.</string>
+
+    <string name="sound_calling_name">نداء أو صراخ</string>
+    <string name="sound_calling_desc">نداء بصوت مرتفع أو شخص يحاول لفت انتباهك.</string>
+    <string name="sound_calling_alert_title">نداء أو صراخ</string>
+    <string name="sound_calling_alert_msg">هناك شخص ينادي أو يرفع صوته بالقرب منك.</string>
+
+    <string name="sound_dog_barking_name">نباح كلب</string>
+    <string name="sound_dog_barking_desc">صوت نباح أو عواء كلب بالقرب منك.</string>
+    <string name="sound_dog_barking_alert_title">نباح كلب</string>
+    <string name="sound_dog_barking_alert_msg">تم سماع صوت نباح كلب بالقرب منك.</string>
+
+    <string name="sound_appliance_name">تنبيه جهاز منزلي</string>
+    <string name="sound_appliance_desc">مؤقتات المطبخ وصفارات الميكروويف والأجهزة المنزلية.</string>
+    <string name="sound_appliance_alert_title">تنبيه جهاز منزلي</string>
+    <string name="sound_appliance_alert_msg">تم سماع صوت تنبيه أو مؤقت جهاز منزلي.</string>
+
+    <!-- Alerts -->
+    <string name="alert_detected_badge">تم اكتشاف صوت</string>
+    <string name="alert_urgent_badge">تنبيه صوتي مهم</string>
+    <string name="alert_detected_at">تم الاكتشاف الساعة %1$s</string>
+    <string name="alert_custom_message">تم سماع صوتك المخصص «%1$s» بالقرب منك.</string>
+    <string name="alert_tap_to_expand">اضغط لعرض التنبيه بالكامل</string>
+    <string name="alert_notification_body">%1$s • %2$s</string>
+
+    <!-- My Sounds Screen -->
+    <string name="my_sounds_title">أصواتي</string>
+    <string name="my_sounds_subtitle">اختر الأصوات التي تريد من Echo متابعتها من حولك.</string>
+    <string name="my_sounds_summary">%1$d مدمج • %2$d مخصص نشط</string>
+    <string name="action_add_custom_sound">إضافة صوت مخصص</string>
+    <string name="my_sounds_section_custom">أصواتك المخصصة</string>
+    <string name="my_sounds_section_predefined">الأصوات المدمجة</string>
+    <string name="my_sounds_filter_all">الكل</string>
+    <string name="my_sounds_filter_predefined">مدمج</string>
+    <string name="my_sounds_filter_custom">مخصص</string>
+    <string name="my_sounds_empty_title">أضف أصواتك الخاصة</string>
+    <string name="my_sounds_empty_body">سجّل أو استورد أصواتًا من يومك — مثل جرس الشقة أو غلاية الماء أو نغمة الغسالة — لينبهك Echo عند سماعها.</string>
+    <string name="custom_sound_ready">جاهز</string>
+    <string name="custom_sound_not_ready">يحتاج ملفًا صوتيًا</string>
+    <string name="custom_source_recorded">مسجّل</string>
+    <string name="custom_source_imported">مستورَد</string>
+    <string name="custom_notify_on">إشعار مفعّل</string>
+    <string name="custom_notify_off">إشعار متوقف</string>
+    <string name="custom_vibrate_on">اهتزاز مفعّل</string>
+    <string name="custom_vibrate_off">اهتزاز متوقف</string>
+    <string name="custom_delete_title">حذف «%1$s»؟</string>
+    <string name="custom_delete_body">سيتم حذف هذا الصوت المخصص وتسجيله نهائيًا من جهازك.</string>
+    <string name="feedback_sound_saved">تم حفظ «%1$s» وهو جاهز للاكتشاف.</string>
+    <string name="feedback_sound_deleted">تم حذف «%1$s».</string>
+
+    <!-- Add / Edit Custom Sound Guided Screen -->
+    <string name="add_sound_title">إضافة صوت مخصص</string>
+    <string name="edit_sound_title">تعديل الصوت المخصص</string>
+    <string name="add_sound_intro">اتبع هذه الخطوات البسيطة لتعليم Echo صوتًا من منزلك أو مكان عملك.</string>
+
+    <string name="step_1_badge">الخطوة 1 من 3</string>
+    <string name="step_1_title">سجّل صوتًا أو اختر ملفًا</string>
+    <string name="step_1_desc">سجّل الصوت بوضوح بالقرب من هاتفك، أو اختر ملفًا صوتيًا محفوظًا على جهازك.</string>
+    <string name="action_record_sound">تسجيل صوت</string>
+    <string name="action_stop_recording">إيقاف التسجيل</string>
+    <string name="action_import_audio">استيراد ملف صوتي</string>
+    <string name="recording_in_progress">جارٍ التسجيل الآن…</string>
+    <string name="recording_tip">قرّب هاتفك من مصدر الصوت، ثم اضغط على إيقاف التسجيل عند الانتهاء.</string>
+    <string name="recording_time_progress">%1$s ث / %2$s ث</string>
+    <string name="processing_recording">جارٍ تجهيز الصوت…</string>
+    <string name="processing_import">جارٍ قراءة الملف الصوتي…</string>
+    <string name="sample_ready_title">تم حفظ المقطع الصوتي</string>
+    <string name="sample_ready_subtitle">%1$s • %2$s ثانية</string>
+    <string name="action_play_recording">تشغيل التسجيل</string>
+
+    <string name="step_2_badge">الخطوة 2 من 3</string>
+    <string name="step_2_title">سمِّ هذا الصوت</string>
+    <string name="step_2_desc">اختر اسمًا واضحًا يسهل عليك تمييزه فورًا عند ظهور التنبيه.</string>
+    <string name="sound_name_label">اسم الصوت</string>
+    <string name="sound_name_placeholder">مثال: جرس الشقة، غلاية الماء، الغسالة</string>
+
+    <string name="step_3_badge">الخطوة 3 من 3</string>
+    <string name="step_3_title">كيف تريد أن ينبهك Echo؟</string>
+    <string name="step_3_desc">اختر إظهار إشعار مرئي أو اهتزاز الهاتف أو كليهما عند سماع هذا الصوت.</string>
+    <string name="custom_alert_visual_title">إشعار مرئي</string>
+    <string name="custom_alert_visual_desc">عرض تنبيه واضح وإشعار على الشاشة.</string>
+    <string name="custom_alert_vibrate_title">الاهتزاز</string>
+    <string name="custom_alert_vibrate_desc">اهتزاز الهاتف فور اكتشاف هذا الصوت.</string>
+    <string name="custom_advanced_toggle">ضبط دقة الاكتشاف</string>
+    <string name="custom_strictness_title">دقة المطابقة</string>
+    <string name="custom_strictness_desc">القيمة الأعلى تتطلب تطابقًا أقرب إلى التسجيل الأصلي.</string>
+    <string name="custom_repeat_pause_title">الفاصل بين التنبيهات المتكررة</string>
+    <string name="custom_repeat_pause_desc">لتجنب تكرار التنبيه أثناء استمرار نفس الصوت.</string>
+    <string name="seconds_short">%1$d ث</string>
+    <string name="duration_seconds_short">%1$s ث</string>
+    <string name="add_sound_missing_hint">أضف تسجيلًا أو ملفًا صوتيًا وأدخل اسمًا للحفظ.</string>
+
+    <!-- Test Custom Sound Dialog -->
+    <string name="test_sound_title">اختبار «%1$s»</string>
+    <string name="test_sound_desc">أصدر الصوت بالقرب من هاتفك للتأكد من تعرّف Echo عليه بوضوح.</string>
+    <string name="test_sound_listening">جارٍ الاستماع لهذا الصوت…</string>
+    <string name="test_sound_matched">تم التعرّف على الصوت!</string>
+    <string name="test_sound_current_match">نسبة التطابق الحالية</string>
+    <string name="test_sound_best_match">أعلى تطابق: %1$d%%</string>
+    <string name="test_sound_target">المطلوب: %1$d%%</string>
+    <string name="action_play_saved_sound">تشغيل الصوت</string>
+    <string name="action_preview_alert">تجربة التنبيه</string>
+
+    <!-- Detection History Screen -->
+    <string name="history_screen_title">سجل الاكتشافات</string>
+    <string name="history_count_single">تم اكتشاف صوت واحد</string>
+    <string name="history_count_plural">تم اكتشاف %1$d أصوات</string>
+    <string name="history_filter_all">الكل</string>
+    <string name="history_filter_predefined">مدمج</string>
+    <string name="history_filter_custom">مخصص</string>
+    <string name="history_clear_action">مسح السجل</string>
+    <string name="history_clear_dialog_title">مسح سجل الاكتشافات؟</string>
+    <string name="history_clear_dialog_body">سيتم حذف جميع سجلات الاكتشاف السابقة من هذا الهاتف. لن تتأثر أصواتك المحفوظة.</string>
+    <string name="history_empty_title">لا توجد اكتشافات بعد</string>
+    <string name="history_empty_body">ابدأ الاستماع من الشاشة الرئيسية وسيحتفظ Echo بسجل مرتب للأصوات المهمة هنا.</string>
+    <string name="history_empty_filter_title">لا توجد نتائج لهذا الفلتر</string>
+    <string name="history_empty_filter_body">لم يتم اكتشاف أصوات مطابقة لهذا الاختيار بعد.</string>
+    <string name="history_go_home">الانتقال إلى الرئيسية</string>
+    <string name="feedback_history_cleared">تم مسح سجل الاكتشافات.</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_screen_title">الإعدادات</string>
+    <string name="settings_screen_subtitle">خصّص Echo بما يناسب احتياجاتك اليومية.</string>
+
+    <string name="settings_language_title">اللغة</string>
+    <string name="settings_language_desc">بدّل بين العربية والإنجليزية في أي وقت دون فقدان أصواتك أو إعداداتك المحفوظة.</string>
+    <string name="language_english">الإنجليزية</string>
+    <string name="language_english_native">English</string>
+    <string name="language_arabic">العربية</string>
+    <string name="language_arabic_native">العربية</string>
+    <string name="feedback_language_updated">تم تغيير اللغة إلى العربية.</string>
+
+    <string name="settings_notifications_section">الإشعارات</string>
+    <string name="settings_notifications_title">الإشعارات المرئية</string>
+    <string name="settings_notifications_desc">عرض إشعار واضح باسم الصوت ووقته فور اكتشافه.</string>
+    <string name="settings_allow_notifications">السماح بالإشعارات</string>
+
+    <string name="settings_vibration_section">الاهتزاز</string>
+    <string name="settings_vibration_title">تنبيهات الاهتزاز</string>
+    <string name="settings_vibration_desc">اهتزاز الهاتف بأنماط واضحة لتشعر بالتنبيهات فور حدوثها.</string>
+    <string name="settings_test_vibration">اختبار الاهتزاز</string>
+    <string name="feedback_vibration_tested">تم إرسال اهتزاز تجريبي.</string>
+
+    <string name="settings_listening_section">تفضيلات الاستماع</string>
+    <string name="settings_visual_popup_title">تنبيه مرئي على الشاشة</string>
+    <string name="settings_visual_popup_desc">إظهار بطاقة تنبيه واضحة داخل Echo عند اكتشاف صوت.</string>
+    <string name="settings_cooldown_title">الفاصل بين التنبيهات المتكررة</string>
+    <string name="settings_cooldown_desc">الانتظار قبل إرسال تنبيه جديد لنفس الصوت المستمر.</string>
+    <string name="settings_cooldown_5s">5 ثوانٍ</string>
+    <string name="settings_cooldown_10s">10 ثوانٍ</string>
+    <string name="settings_cooldown_20s">20 ثانية</string>
+    <string name="settings_clear_history_title">مسح سجل الاكتشافات</string>
+    <string name="settings_clear_history_desc_count">%1$d سجل محفوظ على هذا الجهاز</string>
+    <string name="settings_clear_history_empty">لا توجد سجلات محفوظة</string>
+
+    <string name="settings_sensitivity_title">حساسية الصوت</string>
+    <string name="settings_sensitivity_desc">الحساسية الأعلى تلتقط الأصوات الهادئة، والحساسية الأقل تركز على الأصوات الواضحة والمرتفعة.</string>
+    <string name="sensitivity_low">منخفضة</string>
+    <string name="sensitivity_balanced">متوازنة</string>
+    <string name="sensitivity_high">عالية</string>
+    <string name="sensitivity_hint_low">تنبيهات خاطئة أقل — مناسبة للأماكن الصاخبة.</string>
+    <string name="sensitivity_hint_balanced">موصى بها للاستخدام اليومي في المنزل.</string>
+    <string name="sensitivity_hint_high">تلتقط الأصوات الهادئة أو البعيدة بشكل أسرع.</string>
+
+    <string name="settings_about_title">حول Echo</string>
+    <string name="settings_version_label">الإصدار %1$s</string>
+    <string name="settings_privacy_promise">الخصوصية أولًا: يتم الاستماع والتعرف على الأصوات مباشرة على هاتفك فقط، ولا يتم رفع أي صوت أبدًا.</string>
+    <string name="settings_safety_note">تنبيه أمان: صُمم Echo لمساعدتك على ملاحظة الأصوات اليومية، ويُستخدم إلى جانب أجهزة إنذار الحريق وأنظمة الطوارئ المعتمدة وليس بديلًا عنها.</string>
+
+    <!-- System Notifications & Service -->
+    <string name="channel_monitoring_name">الاستماع النشط في Echo</string>
+    <string name="channel_monitoring_desc">يظهر أثناء استماع Echo للأصوات المحيطة بك.</string>
+    <string name="channel_alerts_name">تنبيهات الأصوات</string>
+    <string name="channel_alerts_desc">تنبيهات مهمة عند اكتشاف Echo لصوت بالقرب منك.</string>
+    <string name="notification_monitoring_title">Echo يستمع الآن</string>
+    <string name="notification_monitoring_body">يتابع الأصوات التي اخترتها بخصوصية تامة على جهازك.</string>
+
+    <!-- User-Friendly Errors -->
+    <string name="error_generic_title">تعذر بدء الاستماع</string>
+    <string name="error_mic_busy">قد يكون الميكروفون مستخدمًا في تطبيق آخر أو مكالمة. أغلق التطبيقات الأخرى وحاول مجددًا.</string>
+    <string name="error_recording_short">التسجيل قصير جدًا. حاول التسجيل لمدة ثانية واحدة على الأقل بالقرب من الصوت.</string>
+    <string name="error_recording_quiet">لم يُسمع صوت واضح. قرّب هاتفك من مصدر الصوت وحاول مرة أخرى.</string>
+    <string name="error_import_failed">تعذر فتح هذا الملف الصوتي. يُرجى اختيار ملف صوتي شائع مثل WAV أو MP3 أو M4A.</string>
+</resources>

@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "SoundAware"
+rootProject.name = "Echo"
 
 include(":app")

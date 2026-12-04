@@ -1,81 +1,268 @@
 <resources>
-    <string name="app_name">SoundAware</string>
+    <string name="app_name">Echo</string>
+    <string name="app_tagline">Sound awareness, made clear</string>
+    <string name="brand_subtitle">Personal Sound Companion</string>
 
-    <!-- Navigation -->
+    <!-- Greetings -->
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_afternoon">Good afternoon</string>
+    <string name="greeting_evening">Good evening</string>
+    <string name="greeting_welcome_subtitle">Echo is ready to help you notice important sounds around you.</string>
+
+    <!-- Navigation (4 Main Tabs) -->
     <string name="nav_home">Home</string>
-    <string name="nav_sounds">Sounds</string>
     <string name="nav_my_sounds">My Sounds</string>
     <string name="nav_history">History</string>
     <string name="nav_settings">Settings</string>
 
-    <!-- My Sounds Screen -->
-    <string name="my_sounds_title">My Sounds</string>
-    <string name="my_sounds_subtitle">Record or import personal sounds to detect locally using on-device acoustic feature matching.</string>
-    <string name="action_add_custom_sound">Add Custom Sound</string>
-    <string name="my_sounds_empty_title">No Custom Sounds Yet</string>
-    <string name="my_sounds_empty_body">Record a sound with your microphone or import an audio clip—like your specific doorbell, appliance chime, or timer—to receive instant alerts.</string>
-    <string name="custom_sound_ready">Ready for detection</string>
-    <string name="custom_sound_not_ready">Sample unavailable</string>
-
-    <!-- Home Screen -->
-    <string name="home_title">Environmental Sound Awareness</string>
-    <string name="home_subtitle">On-device AI listens for important sounds around you and alerts you visually and through vibration.</string>
-    <string name="status_listening">Listening Active</string>
-    <string name="status_idle">Ready to Listen</string>
-    <string name="status_initializing">Preparing AI Model…</string>
-    <string name="status_downloading_model">Downloading YAMNet Model…</string>
+    <!-- Common Actions -->
     <string name="action_start_listening">Start Listening</string>
     <string name="action_stop_listening">Stop Listening</string>
-    <string name="action_retry">Retry Setup</string>
+    <string name="action_retry">Try Again</string>
     <string name="action_dismiss">Dismiss</string>
-    <string name="last_detected_header">Last Detected Sound</string>
-    <string name="no_detections_yet_title">No sounds detected yet</string>
-    <string name="no_detections_yet_body">Tap Start Listening to begin real-time environmental monitoring on your device.</string>
-    <string name="mic_permission_required_title">Microphone Access Required</string>
-    <string name="mic_permission_required_body">SoundAware needs microphone permission to classify environmental sounds locally on your device. Audio is never saved or sent to the cloud.</string>
-    <string name="action_grant_permission">Grant Permission</string>
-    <string name="action_open_settings">Open App Settings</string>
-
-    <!-- Sounds Screen -->
-    <string name="sounds_screen_title">Sound Categories</string>
-    <string name="sounds_screen_subtitle">Choose which environmental sounds trigger alerts. Only selected categories will notify you.</string>
-    <string name="sounds_ai_capability_note">Powered by YAMNet (521 AudioSet classes). Categories marked Partial rely on general acoustic cues and explain where custom models are needed.</string>
-
-    <!-- History Screen -->
-    <string name="history_screen_title">Detection History</string>
-    <string name="history_filter_all">All</string>
-    <string name="history_clear_action">Clear History</string>
-    <string name="history_clear_dialog_title">Clear Detection History?</string>
-    <string name="history_clear_dialog_body">This permanently removes all saved sound detection records from your device.</string>
-    <string name="history_empty_title">No Detections Recorded</string>
-    <string name="history_empty_body">Recognized sounds will appear here with timestamps and confidence scores.</string>
-    <string name="history_empty_filter_body">No detections recorded for this sound category yet.</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_clear">Clear</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_save">Save Sound</string>
+    <string name="action_update">Save Changes</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_play">Play</string>
+    <string name="action_playing">Playing…</string>
+    <string name="action_test">Test</string>
+    <string name="action_done">Done</string>
+    <string name="action_back">Back</string>
+    <string name="action_manage">Manage</string>
+    <string name="action_view_all">View All</string>
+    <string name="action_enable_all">Enable All</string>
+    <string name="action_disable_all">Disable All</string>
+    <string name="action_grant_permission">Allow Microphone</string>
+    <string name="action_open_settings">Open Settings</string>
+
+    <!-- Listening Status (Always paired with icons & clear wording) -->
+    <string name="status_listening">Listening Active</string>
+    <string name="status_listening_desc">Echo is listening for your selected sounds nearby.</string>
+    <string name="status_idle">Not Listening</string>
+    <string name="status_idle_desc">Tap Start Listening whenever you want Echo to watch for sounds.</string>
+    <string name="status_initializing">Getting Ready…</string>
+    <string name="status_initializing_desc">Preparing sound recognition on your device.</string>
+    <string name="status_downloading_model">Preparing Sound Library…</string>
+    <string name="status_downloading_desc">Setting up offline sound recognition on your phone. This only happens once.</string>
+    <string name="status_attention_needed">Attention Needed</string>
+
+    <!-- Home Screen -->
+    <string name="home_monitored_section_title">Monitored Sounds</string>
+    <string name="home_monitored_summary">%1$d active</string>
+    <string name="home_no_sounds_warning_title">No sounds selected</string>
+    <string name="home_no_sounds_warning_body">Turn on at least one sound in My Sounds so Echo knows what to alert you about.</string>
+    <string name="home_recent_detections_title">Recent Detections</string>
+    <string name="home_view_all_history">View All History</string>
+    <string name="home_no_detections_title">No sounds detected yet</string>
+    <string name="home_no_detections_body">When Echo hears an important sound, it will appear right here with the time.</string>
+    <string name="mic_permission_required_title">Microphone Access Needed</string>
+    <string name="mic_permission_required_body">Echo uses your microphone to listen for sounds around you. Audio stays private on your phone and is never shared.</string>
+    <string name="home_sound_level_active">Hearing sound around you</string>
+    <string name="home_sound_level_quiet">Listening quietly…</string>
+
+    <!-- Sound Type Badges -->
+    <string name="badge_predefined">Built-in</string>
+    <string name="badge_custom">Custom</string>
+    <string name="badge_urgent">Important</string>
+
+    <!-- Predefined Sound Categories -->
+    <string name="sound_doorbell_name">Doorbell</string>
+    <string name="sound_doorbell_desc">Doorbell chimes, rings, and front-door bells.</string>
+    <string name="sound_doorbell_alert_title">Doorbell</string>
+    <string name="sound_doorbell_alert_msg">Someone may be at your door.</string>
+
+    <string name="sound_smoke_alarm_name">Smoke Alarm</string>
+    <string name="sound_smoke_alarm_desc">Fire alarms, smoke detectors, and emergency sirens.</string>
+    <string name="sound_smoke_alarm_alert_title">Smoke Alarm</string>
+    <string name="sound_smoke_alarm_alert_msg">A smoke or fire alarm was heard nearby. Please check your surroundings right away.</string>
+
+    <string name="sound_baby_crying_name">Baby Crying</string>
+    <string name="sound_baby_crying_desc">A baby crying or calling out nearby.</string>
+    <string name="sound_baby_crying_alert_title">Baby Crying</string>
+    <string name="sound_baby_crying_alert_msg">A baby crying was heard nearby.</string>
+
+    <string name="sound_calling_name">Someone Calling</string>
+    <string name="sound_calling_desc">Loud calling, shouting, or someone trying to get your attention.</string>
+    <string name="sound_calling_alert_title">Someone Calling</string>
+    <string name="sound_calling_alert_msg">Someone is calling out or shouting nearby.</string>
+
+    <string name="sound_dog_barking_name">Dog Barking</string>
+    <string name="sound_dog_barking_desc">A dog barking or howling nearby.</string>
+    <string name="sound_dog_barking_alert_title">Dog Barking</string>
+    <string name="sound_dog_barking_alert_msg">A dog barking was heard nearby.</string>
+
+    <string name="sound_appliance_name">Appliance Beep</string>
+    <string name="sound_appliance_desc">Kitchen timers, microwave beeps, buzzers, and alarms.</string>
+    <string name="sound_appliance_alert_title">Appliance Beep</string>
+    <string name="sound_appliance_alert_msg">An appliance alarm or timer beep was heard.</string>
+
+    <!-- Alerts -->
+    <string name="alert_detected_badge">Sound Detected</string>
+    <string name="alert_urgent_badge">Urgent Sound Detected</string>
+    <string name="alert_detected_at">Detected at %1$s</string>
+    <string name="alert_custom_message">Your personal sound \"%1$s\" was heard nearby.</string>
+    <string name="alert_tap_to_expand">Tap for full alert</string>
+    <string name="alert_notification_body">%1$s • %2$s</string>
+
+    <!-- My Sounds Screen -->
+    <string name="my_sounds_title">My Sounds</string>
+    <string name="my_sounds_subtitle">Choose which sounds Echo watches for around you.</string>
+    <string name="my_sounds_summary">%1$d built-in • %2$d custom active</string>
+    <string name="action_add_custom_sound">Add Custom Sound</string>
+    <string name="my_sounds_section_custom">Your Custom Sounds</string>
+    <string name="my_sounds_section_predefined">Built-in Sounds</string>
+    <string name="my_sounds_filter_all">All</string>
+    <string name="my_sounds_filter_predefined">Built-in</string>
+    <string name="my_sounds_filter_custom">Custom</string>
+    <string name="my_sounds_empty_title">Add your own sounds</string>
+    <string name="my_sounds_empty_body">Record or import everyday sounds—like your apartment intercom, kettle, or washing machine chime—so Echo can alert you.</string>
+    <string name="custom_sound_ready">Ready</string>
+    <string name="custom_sound_not_ready">Needs audio</string>
+    <string name="custom_source_recorded">Recorded</string>
+    <string name="custom_source_imported">Imported</string>
+    <string name="custom_notify_on">Alert On</string>
+    <string name="custom_notify_off">Alert Off</string>
+    <string name="custom_vibrate_on">Vibrate On</string>
+    <string name="custom_vibrate_off">Vibrate Off</string>
+    <string name="custom_delete_title">Delete \"%1$s\"?</string>
+    <string name="custom_delete_body">This will permanently remove this custom sound and its recording from your device.</string>
+    <string name="feedback_sound_saved">\"%1$s\" saved and ready to detect.</string>
+    <string name="feedback_sound_deleted">\"%1$s\" removed.</string>
+
+    <!-- Add / Edit Custom Sound Guided Screen -->
+    <string name="add_sound_title">Add Custom Sound</string>
+    <string name="edit_sound_title">Edit Custom Sound</string>
+    <string name="add_sound_intro">Follow these simple steps to teach Echo a sound from your home or workplace.</string>
+
+    <string name="step_1_badge">Step 1 of 3</string>
+    <string name="step_1_title">Capture or choose a sound</string>
+    <string name="step_1_desc">Record the sound clearly near your phone, or pick an audio file already saved on your device.</string>
+    <string name="action_record_sound">Record Sound</string>
+    <string name="action_stop_recording">Stop Recording</string>
+    <string name="action_import_audio">Import Audio File</string>
+    <string name="recording_in_progress">Recording now…</string>
+    <string name="recording_tip">Hold your phone near the sound, then tap Stop Recording when finished.</string>
+    <string name="recording_time_progress">%1$s s / %2$s s</string>
+    <string name="processing_recording">Preparing your sound…</string>
+    <string name="processing_import">Loading audio file…</string>
+    <string name="sample_ready_title">Sound captured</string>
+    <string name="sample_ready_subtitle">%1$s • %2$s seconds</string>
+    <string name="action_play_recording">Play Back</string>
+
+    <string name="step_2_badge">Step 2 of 3</string>
+    <string name="step_2_title">Name your sound</string>
+    <string name="step_2_desc">Choose a clear name you will recognize instantly in an alert.</string>
+    <string name="sound_name_label">Sound name</string>
+    <string name="sound_name_placeholder">For example: Front Doorbell, Kettle, Intercom</string>
+
+    <string name="step_3_badge">Step 3 of 3</string>
+    <string name="step_3_title">How should Echo alert you?</string>
+    <string name="step_3_desc">Choose whether to show a visual alert, vibrate, or both when this sound is heard.</string>
+    <string name="custom_alert_visual_title">Visual notification</string>
+    <string name="custom_alert_visual_desc">Show a clear alert banner and notification on screen.</string>
+    <string name="custom_alert_vibrate_title">Vibration</string>
+    <string name="custom_alert_vibrate_desc">Vibrate your phone when this sound is detected.</string>
+    <string name="custom_advanced_toggle">Fine-tune detection</string>
+    <string name="custom_strictness_title">Match strictness</string>
+    <string name="custom_strictness_desc">Higher values require a closer match to your recording.</string>
+    <string name="custom_repeat_pause_title">Pause between repeated alerts</string>
+    <string name="custom_repeat_pause_desc">Avoid repeated alerts while the same sound continues.</string>
+    <string name="seconds_short">%1$d s</string>
+    <string name="duration_seconds_short">%1$s s</string>
+    <string name="add_sound_missing_hint">Add a recording or file and enter a name to save.</string>
+
+    <!-- Test Custom Sound Dialog -->
+    <string name="test_sound_title">Test \"%1$s\"</string>
+    <string name="test_sound_desc">Make the sound near your phone to check how clearly Echo recognizes it.</string>
+    <string name="test_sound_listening">Listening for this sound…</string>
+    <string name="test_sound_matched">Sound recognized!</string>
+    <string name="test_sound_current_match">Current match</string>
+    <string name="test_sound_best_match">Strongest match: %1$d%%</string>
+    <string name="test_sound_target">Target: %1$d%%</string>
+    <string name="action_play_saved_sound">Play Sound</string>
+    <string name="action_preview_alert">Preview Alert</string>
+
+    <!-- Detection History Screen -->
+    <string name="history_screen_title">Detection History</string>
+    <string name="history_count_single">1 sound detected</string>
+    <string name="history_count_plural">%1$d sounds detected</string>
+    <string name="history_filter_all">All</string>
+    <string name="history_filter_predefined">Built-in</string>
+    <string name="history_filter_custom">Custom</string>
+    <string name="history_clear_action">Clear All</string>
+    <string name="history_clear_dialog_title">Clear detection history?</string>
+    <string name="history_clear_dialog_body">This will remove all past detection records from this phone. Your saved sounds will not be affected.</string>
+    <string name="history_empty_title">No detections yet</string>
+    <string name="history_empty_body">Start listening on the Home screen and Echo will keep a timeline of important sounds here.</string>
+    <string name="history_empty_filter_title">No matching detections</string>
+    <string name="history_empty_filter_body">No sounds have been detected for this filter yet.</string>
+    <string name="history_go_home">Go to Home</string>
+    <string name="feedback_history_cleared">Detection history cleared.</string>
 
     <!-- Settings Screen -->
     <string name="settings_screen_title">Settings</string>
-    <string name="settings_sensitivity_title">Recognition Sensitivity</string>
-    <string name="settings_sensitivity_desc">Adjust how confident the AI must be before alerting you. Higher sensitivity catches quieter sounds but may increase false alerts.</string>
-    <string name="settings_alerts_title">Alert Preferences</string>
-    <string name="settings_vibration_title">Vibration Alerts</string>
-    <string name="settings_vibration_desc">Vibrate with distinct haptic patterns when a selected sound is recognized.</string>
-    <string name="settings_notifications_title">Visual Notifications</string>
-    <string name="settings_notifications_desc">Display high-priority notifications with sound name and time.</string>
-    <string name="settings_test_vibration">Test Vibration</string>
-    <string name="settings_data_title">Detection Data</string>
-    <string name="settings_clear_history_title">Clear Detection History</string>
-    <string name="settings_clear_history_desc">Delete all locally stored detection logs.</string>
-    <string name="settings_privacy_title">Privacy &amp; On-Device AI</string>
-    <string name="settings_privacy_body">Your privacy is protected by design. SoundAware processes microphone audio exclusively on your Android device using Google MediaPipe Tasks Audio and the YAMNet neural network.\n\n• No audio is ever recorded, stored, or uploaded to external servers.\n• Sound recognition works completely offline once the YAMNet model is initialized.\n• Your selected categories and detection history remain private on your device.</string>
-    <string name="settings_about_title">About SoundAware</string>
-    <string name="settings_about_body">SoundAware is an AI-powered accessibility tool designed to help people with hearing difficulties stay aware of important environmental sounds.\n\nImportant Safety Notice: SoundAware is an assistive awareness companion and should not replace certified fire alarms, smoke detectors, or medical/life-safety alerting systems.</string>
+    <string name="settings_screen_subtitle">Customize Echo to fit your daily routine.</string>
 
-    <!-- Notifications & Service -->
-    <string name="channel_monitoring_name">Sound Monitoring Service</string>
-    <string name="channel_monitoring_desc">Shows when SoundAware is actively listening for environmental sounds.</string>
-    <string name="channel_alerts_name">Sound Detection Alerts</string>
-    <string name="channel_alerts_desc">High-priority alerts when an important environmental sound is detected.</string>
-    <string name="notification_monitoring_title">SoundAware is Listening</string>
-    <string name="notification_monitoring_body">Actively monitoring your environment on-device.</string>
+    <string name="settings_language_title">Language</string>
+    <string name="settings_language_desc">Switch between English and Arabic at any time. Your saved sounds and settings are always kept.</string>
+    <string name="language_english">English</string>
+    <string name="language_english_native">English</string>
+    <string name="language_arabic">Arabic</string>
+    <string name="language_arabic_native">العربية</string>
+    <string name="feedback_language_updated">Language updated to English.</string>
+
+    <string name="settings_notifications_section">Notifications</string>
+    <string name="settings_notifications_title">Visual notifications</string>
+    <string name="settings_notifications_desc">Show a clear notification with the sound name and time whenever a sound is detected.</string>
+    <string name="settings_allow_notifications">Allow Notifications</string>
+
+    <string name="settings_vibration_section">Vibration</string>
+    <string name="settings_vibration_title">Vibration alerts</string>
+    <string name="settings_vibration_desc">Vibrate with clear patterns when a sound is detected so you can feel alerts right away.</string>
+    <string name="settings_test_vibration">Test Vibration</string>
+    <string name="feedback_vibration_tested">Test vibration sent.</string>
+
+    <string name="settings_listening_section">Listening Preferences</string>
+    <string name="settings_visual_popup_title">On-screen visual alert</string>
+    <string name="settings_visual_popup_desc">Show a prominent visual alert banner inside Echo when a sound is recognized.</string>
+    <string name="settings_cooldown_title">Pause between repeat alerts</string>
+    <string name="settings_cooldown_desc">Wait before alerting again for the same continuous sound.</string>
+    <string name="settings_cooldown_5s">5 sec</string>
+    <string name="settings_cooldown_10s">10 sec</string>
+    <string name="settings_cooldown_20s">20 sec</string>
+    <string name="settings_clear_history_title">Clear detection history</string>
+    <string name="settings_clear_history_desc_count">%1$d saved entries on this device</string>
+    <string name="settings_clear_history_empty">No saved entries</string>
+
+    <string name="settings_sensitivity_title">Sound Sensitivity</string>
+    <string name="settings_sensitivity_desc">Higher sensitivity notices softer sounds. Lower sensitivity focuses on louder, clearer sounds.</string>
+    <string name="sensitivity_low">Low</string>
+    <string name="sensitivity_balanced">Balanced</string>
+    <string name="sensitivity_high">High</string>
+    <string name="sensitivity_hint_low">Fewer false alerts — best in noisy places.</string>
+    <string name="sensitivity_hint_balanced">Recommended for everyday home use.</string>
+    <string name="sensitivity_hint_high">Picks up softer or more distant sounds.</string>
+
+    <string name="settings_about_title">About Echo</string>
+    <string name="settings_version_label">Version %1$s</string>
+    <string name="settings_privacy_promise">Private by design: All sound listening happens directly on your phone. Echo never uploads your audio.</string>
+    <string name="settings_safety_note">Safety reminder: Echo is designed to assist your awareness of everyday sounds and should be used alongside certified smoke detectors and emergency alerting systems.</string>
+
+    <!-- System Notifications & Service -->
+    <string name="channel_monitoring_name">Echo Active Listening</string>
+    <string name="channel_monitoring_desc">Shows while Echo is actively listening for sounds around you.</string>
+    <string name="channel_alerts_name">Sound Alerts</string>
+    <string name="channel_alerts_desc">Important alerts when Echo recognizes a sound nearby.</string>
+    <string name="notification_monitoring_title">Echo is listening</string>
+    <string name="notification_monitoring_body">Watching for your selected sounds privately on this device.</string>
+
+    <!-- User-Friendly Errors -->
+    <string name="error_generic_title">Unable to start listening</string>
+    <string name="error_mic_busy">Your microphone may be used by another app or call. Please close other audio apps and try again.</string>
+    <string name="error_recording_short">That recording was a little too short. Try recording for at least 1 second near the sound.</string>
+    <string name="error_recording_quiet">No clear sound was heard. Hold your phone closer to the sound and try again.</string>
+    <string name="error_import_failed">This audio file could not be opened. Please try a standard audio clip such as WAV, MP3, or M4A.</string>
 </resources>

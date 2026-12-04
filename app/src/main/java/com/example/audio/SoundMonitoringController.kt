@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 sealed class ListeningState {
@@ -38,9 +37,8 @@ sealed class ListeningState {
 
 data class ActiveAlert(
     val category: SoundCategory?,
-    val alertTitle: String,
-    val alertMessage: String,
-    val sourceLabel: String,
+    val customSoundName: String?,
+    val isCustom: Boolean,
     val isHighPriority: Boolean,
     val confidence: Float,
     val timestampMillis: Long
@@ -63,8 +61,8 @@ data class MonitoringSnapshot(
 )
 
 /**
- * Coordinates the single shared microphone stream for both YAMNet predefined recognition
- * and on-device DSP custom sound matching, avoiding duplicate AudioRecord sessions.
+ * Coordinates the single shared microphone stream for both built-in sound recognition
+ * and custom personal sound matching, avoiding duplicate AudioRecord sessions.
  */
 class SoundMonitoringController(
     private val context: Context,
@@ -136,6 +134,7 @@ class SoundMonitoringController(
         scope.launch {
             preferencesRepository.userPreferencesFlow.collect { prefs ->
                 latestPreferences = prefs
+                alertManager.setLanguage(prefs.language)
             }
         }
         scope.launch {
@@ -175,10 +174,6 @@ class SoundMonitoringController(
         stopServiceIfRunning()
     }
 
-    /**
-     * Temporarily releases the monitoring microphone before recording a new custom sound sample
-     * so there are never two concurrent AudioRecord instances.
-     */
     fun pauseMonitoringForSampleRecording() {
         val current = _state.value.listeningState
         if (current is ListeningState.Listening || current is ListeningState.Preparing) {
@@ -197,10 +192,6 @@ class SoundMonitoringController(
         }
     }
 
-    /**
-     * Tests a saved custom sound using the shared live microphone stream.
-     * Reuses the active stream if already listening, or starts it temporarily without creating a duplicate session.
-     */
     fun startLiveCustomSoundTest(soundId: Long) {
         activeTestSoundId = soundId
         customSoundMatcher.resetBuffer()
@@ -230,6 +221,10 @@ class SoundMonitoringController(
             startedEngineSpecificallyForTest = false
             stopEngineInternal()
         }
+    }
+
+    fun showAlertPreview(alert: ActiveAlert) {
+        _state.update { it.copy(activeAlert = alert) }
     }
 
     internal fun startEngineInternal() {
@@ -324,24 +319,26 @@ class SoundMonitoringController(
 
         val (category, prediction) = matched
 
+        val cooldownMs = prefs.alertCooldownSeconds.coerceIn(5, 30) * 1000L
         val lastFired = lastAlertTimestampByCategory[category.id] ?: 0L
-        if (timestampMillis - lastFired < ALERT_COOLDOWN_MS) {
+        if (timestampMillis - lastFired < cooldownMs) {
             return
         }
         lastAlertTimestampByCategory[category.id] = timestampMillis
 
-        _state.update {
-            it.copy(
-                activeAlert = ActiveAlert(
-                    category = category,
-                    alertTitle = category.alertTitle,
-                    alertMessage = category.alertMessage,
-                    sourceLabel = "YAMNet: ${prediction.label}",
-                    isHighPriority = category.isHighPriority,
-                    confidence = prediction.score,
-                    timestampMillis = timestampMillis
+        if (prefs.visualAlertOverlayEnabled) {
+            _state.update {
+                it.copy(
+                    activeAlert = ActiveAlert(
+                        category = category,
+                        customSoundName = null,
+                        isCustom = false,
+                        isHighPriority = category.isHighPriority,
+                        confidence = prediction.score,
+                        timestampMillis = timestampMillis
+                    )
                 )
-            )
+            }
         }
 
         alertManager.triggerAlert(
@@ -401,23 +398,23 @@ class SoundMonitoringController(
 
         val triggered: CustomSoundMatch = evaluation.triggeredMatch ?: return
         val sound = triggered.sound
+        val prefs = latestPreferences
 
-        // 1. Update active in-app alert banner immediately
-        _state.update {
-            it.copy(
-                activeAlert = ActiveAlert(
-                    category = null,
-                    alertTitle = "${sound.name.uppercase(Locale.getDefault())} DETECTED",
-                    alertMessage = "Your custom sound \"${sound.name}\" has been recognized.",
-                    sourceLabel = "Custom Sound Match",
-                    isHighPriority = false,
-                    confidence = triggered.similarityScore,
-                    timestampMillis = triggered.timestampMillis
+        if (prefs.visualAlertOverlayEnabled) {
+            _state.update {
+                it.copy(
+                    activeAlert = ActiveAlert(
+                        category = null,
+                        customSoundName = sound.name,
+                        isCustom = true,
+                        isHighPriority = false,
+                        confidence = triggered.similarityScore,
+                        timestampMillis = triggered.timestampMillis
+                    )
                 )
-            )
+            }
         }
 
-        // 2. Immediately show Android notification and trigger vibration per this custom sound's settings
         alertManager.triggerCustomSoundAlert(
             customSoundId = sound.id,
             soundName = sound.name,
@@ -427,21 +424,16 @@ class SoundMonitoringController(
             vibrationEnabled = sound.vibrationEnabled
         )
 
-        // 3. Persist custom sound detection in Room detection history
         scope.launch(Dispatchers.IO) {
             historyRepository.recordDetection(
                 DetectionRecord(
                     categoryId = CustomSoundEntity.categoryIdFor(sound.id),
                     soundName = sound.name,
-                    yamnetLabel = "Custom Sound Match",
+                    yamnetLabel = "Custom",
                     confidence = triggered.similarityScore,
                     timestampMillis = triggered.timestampMillis
                 )
             )
         }
-    }
-
-    companion object {
-        const val ALERT_COOLDOWN_MS = 10_000L
     }
 }

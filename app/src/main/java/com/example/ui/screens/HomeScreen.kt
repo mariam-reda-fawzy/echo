@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,16 +18,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
@@ -42,11 +47,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,20 +60,27 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.audio.ListeningState
 import com.example.audio.ModelLoadState
+import com.example.data.local.CustomSoundEntity
 import com.example.data.local.DetectionRecord
 import com.example.model.SoundCategory
 import com.example.ui.SoundAwareUiState
-import com.example.ui.components.AcousticListeningOrb
 import com.example.ui.components.ActiveAlertBanner
 import com.example.ui.components.CategoryIconBadge
 import com.example.ui.components.CustomSoundIconBadge
-import com.example.ui.components.SoundAwareBrandHeader
-import com.example.ui.components.formatDateTime
+import com.example.ui.components.EchoListeningVisualizer
+import com.example.ui.components.EchoLogoMark
+import com.example.ui.components.SoundTypePill
 import com.example.ui.theme.ActiveTeal
 import com.example.ui.theme.ActiveTealContainer
 import com.example.ui.theme.WarningAmber
 import com.example.ui.theme.WarningAmberContainer
+import com.example.util.LocalEchoLocale
+import com.example.util.LocaleHelper
+import com.example.util.echoString
+import java.io.File
+import java.util.Calendar
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     uiState: SoundAwareUiState,
@@ -78,17 +91,28 @@ fun HomeScreen(
     onRequestMicPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onRetryModelSetup: () -> Unit,
+    onExpandAlert: () -> Unit,
     onDismissAlert: () -> Unit,
-    onNavigateToSounds: () -> Unit,
+    onNavigateToMySounds: () -> Unit,
     onNavigateToHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val monitoring = uiState.monitoring
     val isListening = monitoring.listeningState is ListeningState.Listening
     val isPreparing = monitoring.listeningState is ListeningState.Preparing
-    val activeCategoryCount = uiState.preferences.enabledCategoryIds.size
-    val activeCustomSoundCount = uiState.customSounds.count { it.isEnabled && it.isReady }
-    val totalActiveSounds = activeCategoryCount + activeCustomSoundCount
+
+    val activePredefined = SoundCategory.entries.filter { it.id in uiState.preferences.enabledCategoryIds }
+    val activeCustom = uiState.customSounds.filter { it.isEnabled && it.isReady && File(it.filePath).exists() }
+    val totalActiveSounds = activePredefined.size + activeCustom.size
+
+    val greetingRes = remember {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        when {
+            hour < 12 -> R.string.greeting_morning
+            hour < 18 -> R.string.greeting_afternoon
+            else -> R.string.greeting_evening
+        }
+    }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -100,47 +124,360 @@ fun HomeScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // 1. Logo & App Name Header
-            SoundAwareBrandHeader(
-                activeCategoryCount = activeCategoryCount,
-                totalCategoryCount = SoundCategory.entries.size,
-                onBadgeClick = onNavigateToSounds
-            )
+            // 1. Echo Brand Header + Welcoming Greeting
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    EchoLogoMark(size = 46.dp, cornerRadius = 14.dp)
+                    Column {
+                        Text(
+                            text = echoString(R.string.app_name),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = echoString(R.string.brand_subtitle),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
 
-            // 2. Title & Description
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = stringResource(R.string.home_title),
+                    text = echoString(greetingRes),
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = stringResource(R.string.home_subtitle),
+                    text = echoString(R.string.greeting_welcome_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            // 3. Active In-App Visual Alert Banner (Dismissible)
+            // 2. Active Visual Alert Banner (if any sound was detected)
             ActiveAlertBanner(
                 alert = monitoring.activeAlert,
+                onExpand = onExpandAlert,
                 onDismiss = onDismissAlert
             )
 
-            // 4. Model Downloading / Error Card if applicable
-            ModelAndEngineFeedbackSection(
+            // 3. Setup / Error Feedback Card if needed
+            SetupFeedbackSection(
                 modelState = monitoring.modelState,
                 listeningState = monitoring.listeningState,
                 onRetry = onRetryModelSetup
             )
 
-            // 5. No Sound Categories Enabled Warning
-            if (totalActiveSounds == 0) {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = WarningAmberContainer),
+            // 4. Microphone Permission Prompt (only shown if denied)
+            if (!hasMicPermission && micPermissionDeniedPermanently) {
+                MicPermissionCard(
+                    onRequestPermission = onRequestMicPermission,
+                    onOpenSettings = onOpenAppSettings
+                )
+            }
+
+            // 5. Primary Listening Status & Control Card
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                ),
+                border = BorderStroke(
+                    width = if (isListening) 1.5.dp else 1.dp,
+                    color = if (isListening) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                    } else {
+                        MaterialTheme.colorScheme.outline
+                    }
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (isListening) 4.dp else 1.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp, vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // Accessible Status Pill (Icon + Clear Text — never color alone)
+                    ListeningStatusBadge(
+                        listeningState = monitoring.listeningState,
+                        modifier = Modifier.testTag("listening_status_indicator")
+                    )
+
+                    // Calm Acoustic Wave Visualizer
+                    EchoListeningVisualizer(
+                        listeningState = monitoring.listeningState,
+                        audioLevel = monitoring.audioLevel
+                    )
+
+                    // Plain-language status message
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = when (monitoring.listeningState) {
+                                is ListeningState.Listening -> echoString(R.string.status_listening_desc)
+                                is ListeningState.Preparing -> echoString(R.string.status_initializing_desc)
+                                is ListeningState.Error -> echoString(R.string.error_mic_busy)
+                                is ListeningState.Idle -> echoString(R.string.status_idle_desc)
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+
+                        if (isListening) {
+                            val hearingAudio = monitoring.audioLevel > 0.14f
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Hearing,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = if (hearingAudio) {
+                                            echoString(R.string.home_sound_level_active)
+                                        } else {
+                                            echoString(R.string.home_sound_level_quiet)
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    // Large, Unmistakable Primary Start / Stop Button (56dp+ comfortable target)
+                    if (isListening || isPreparing) {
+                        Button(
+                            onClick = onStopListeningClick,
+                            shape = RoundedCornerShape(18.dp),
+                            contentPadding = PaddingValues(vertical = 16.dp, horizontal = 20.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("stop_listening_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Stop,
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = echoString(R.string.action_stop_listening),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    } else {
+                        Button(
+                            onClick = onStartListeningClick,
+                            shape = RoundedCornerShape(18.dp),
+                            contentPadding = PaddingValues(vertical = 16.dp, horizontal = 20.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("start_listening_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = echoString(R.string.action_start_listening),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 6. Monitored Sounds Summary Section
+            MonitoredSoundsCard(
+                activePredefined = activePredefined,
+                activeCustom = activeCustom,
+                totalActive = totalActiveSounds,
+                onManageClick = onNavigateToMySounds
+            )
+
+            // 7. Recent Detections Section + Shortcut to Full History
+            RecentDetectionsCard(
+                recentDetections = uiState.recentDetections,
+                onViewAllHistoryClick = onNavigateToHistory
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun ListeningStatusBadge(
+    listeningState: ListeningState,
+    modifier: Modifier = Modifier
+) {
+    val (bgColor, tintColor, icon, label) = when (listeningState) {
+        is ListeningState.Listening -> StatusBadgeStyle(
+            bgColor = ActiveTealContainer,
+            tintColor = ActiveTeal,
+            icon = Icons.Rounded.CheckCircle,
+            label = echoString(R.string.status_listening)
+        )
+        is ListeningState.Preparing -> StatusBadgeStyle(
+            bgColor = MaterialTheme.colorScheme.primaryContainer,
+            tintColor = MaterialTheme.colorScheme.primary,
+            icon = Icons.Rounded.HourglassTop,
+            label = echoString(R.string.status_initializing)
+        )
+        is ListeningState.Error -> StatusBadgeStyle(
+            bgColor = MaterialTheme.colorScheme.errorContainer,
+            tintColor = MaterialTheme.colorScheme.error,
+            icon = Icons.Rounded.ErrorOutline,
+            label = echoString(R.string.status_attention_needed)
+        )
+        is ListeningState.Idle -> StatusBadgeStyle(
+            bgColor = MaterialTheme.colorScheme.surfaceVariant,
+            tintColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            icon = Icons.Rounded.PauseCircleOutline,
+            label = echoString(R.string.status_idle)
+        )
+    }
+
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(999.dp),
+        color = bgColor
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tintColor,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall,
+                color = tintColor,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MonitoredSoundsCard(
+    activePredefined: List<SoundCategory>,
+    activeCustom: List<CustomSoundEntity>,
+    totalActive: Int,
+    onManageClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("monitored_sounds_card"),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = echoString(R.string.home_monitored_section_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = echoString(R.string.home_monitored_summary, totalActive),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
+                TextButton(
+                    onClick = onManageClick,
+                    modifier = Modifier.testTag("home_manage_sounds_button")
+                ) {
+                    Text(
+                        text = echoString(R.string.action_manage),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            if (totalActive == 0) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = WarningAmberContainer,
                     border = BorderStroke(1.dp, WarningAmber.copy(alpha = 0.25f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -154,473 +491,107 @@ fun HomeScreen(
                             contentDescription = null,
                             tint = WarningAmber
                         )
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "No sound categories enabled",
+                                text = echoString(R.string.home_no_sounds_warning_title),
                                 style = MaterialTheme.typography.titleSmall,
-                                color = WarningAmber
+                                color = WarningAmber,
+                                fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Select at least one category in Sounds to receive alerts.",
+                                text = echoString(R.string.home_no_sounds_warning_body),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        TextButton(onClick = onNavigateToSounds) {
-                            Text("Select")
-                        }
                     }
                 }
-            }
-
-            // 6. Microphone Permission Prompt (only shown if denied)
-            if (!hasMicPermission && micPermissionDeniedPermanently) {
-                MicPermissionCard(
-                    onRequestPermission = onRequestMicPermission,
-                    onOpenSettings = onOpenAppSettings
-                )
-            }
-
-            // 7. Main Listening Control Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(26.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+            } else {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Listening Status Pill
-                    ListeningStatusPill(
-                        listeningState = monitoring.listeningState,
-                        modifier = Modifier.testTag("listening_status_indicator")
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Large Microphone / Acoustic Wave Indicator
-                    AcousticListeningOrb(
-                        listeningState = monitoring.listeningState,
-                        audioLevel = monitoring.audioLevel
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Live On-Device AI Telemetry Readout while listening
-                    if (isListening) {
-                        val liveLabel = monitoring.liveTopPrediction
+                    activeCustom.forEach { sound ->
                         Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.testTag("live_ai_readout")
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Hearing,
+                                    imageVector = Icons.Rounded.GraphicEq,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = if (liveLabel != null) {
-                                        "Live YAMNet: ${liveLabel.label} (${(liveLabel.score * 100).toInt()}%)"
-                                    } else {
-                                        "Analyzing ambient audio locally…"
-                                    },
+                                    text = sound.name,
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
-                    } else {
-                        Text(
-                            text = if (isPreparing) {
-                                "Initializing on-device YAMNet classifier…"
-                            } else if (activeCustomSoundCount > 0) {
-                                "Tap Start Listening to monitor $activeCategoryCount predefined and $activeCustomSoundCount custom ${if (activeCustomSoundCount == 1) "sound" else "sounds"}."
-                            } else {
-                                "Tap Start Listening to monitor $activeCategoryCount selected sound ${if (activeCategoryCount == 1) "category" else "categories"}."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
                     }
 
-                    Spacer(modifier = Modifier.height(22.dp))
-
-                    // Start Listening & Stop Listening Buttons
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Button(
-                            onClick = onStartListeningClick,
-                            enabled = !isListening && !isPreparing,
-                            shape = RoundedCornerShape(16.dp),
-                            contentPadding = PaddingValues(vertical = 15.dp, horizontal = 12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("start_listening_button")
+                    activePredefined.forEach { category ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.action_start_listening),
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = onStopListeningClick,
-                            enabled = isListening || isPreparing,
-                            shape = RoundedCornerShape(16.dp),
-                            contentPadding = PaddingValues(vertical = 15.dp, horizontal = 12.dp),
-                            border = BorderStroke(
-                                width = 1.5.dp,
-                                color = if (isListening || isPreparing) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.outline
-                                }
-                            ),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error,
-                                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("stop_listening_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Stop,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.action_stop_listening),
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = category.icon,
+                                    contentDescription = null,
+                                    tint = category.accentColor,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = echoString(category.nameRes),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
             }
-
-            // 8. Last Detected Sound Card
-            LastDetectedSoundCard(
-                latestDetection = uiState.latestDetection,
-                onViewHistoryClick = onNavigateToHistory
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }
 
 @Composable
-private fun ListeningStatusPill(
-    listeningState: ListeningState,
-    modifier: Modifier = Modifier
+private fun RecentDetectionsCard(
+    recentDetections: List<DetectionRecord>,
+    onViewAllHistoryClick: () -> Unit
 ) {
-    val (bgColor, dotColor, textColor, label) = when (listeningState) {
-        is ListeningState.Listening -> Quadruple(
-            ActiveTealContainer,
-            ActiveTeal,
-            ActiveTeal,
-            stringResource(R.string.status_listening)
-        )
-        is ListeningState.Preparing -> Quadruple(
-            MaterialTheme.colorScheme.primaryContainer,
-            MaterialTheme.colorScheme.primary,
-            MaterialTheme.colorScheme.primary,
-            stringResource(R.string.status_initializing)
-        )
-        is ListeningState.Error -> Quadruple(
-            MaterialTheme.colorScheme.errorContainer,
-            MaterialTheme.colorScheme.error,
-            MaterialTheme.colorScheme.error,
-            "Attention Needed"
-        )
-        is ListeningState.Idle -> Quadruple(
-            MaterialTheme.colorScheme.surfaceVariant,
-            MaterialTheme.colorScheme.onSurfaceVariant,
-            MaterialTheme.colorScheme.onSurfaceVariant,
-            stringResource(R.string.status_idle)
-        )
-    }
+    val echoLocale = LocalEchoLocale.current
 
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(999.dp),
-        color = bgColor
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(9.dp)
-                    .clip(CircleShape)
-                    .background(dotColor)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = textColor,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-    }
-}
-
-@Composable
-private fun ModelAndEngineFeedbackSection(
-    modelState: ModelLoadState,
-    listeningState: ListeningState,
-    onRetry: () -> Unit
-) {
-    if (modelState is ModelLoadState.Downloading) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("model_downloading_card"),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.status_downloading_model),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "${(modelState.progress * 100).toInt()}%",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                LinearProgressIndicator(
-                    progress = { modelState.progress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(999.dp)),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.primaryContainer
-                )
-                Text(
-                    text = "Saving YAMNet locally for 100% offline on-device recognition.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-
-    val errorInfo = when {
-        listeningState is ListeningState.Error -> Triple(
-            listeningState.title,
-            listeningState.message,
-            listeningState.resolutionHint
-        )
-        modelState is ModelLoadState.Error -> Triple(
-            modelState.title,
-            modelState.message,
-            modelState.resolutionHint
-        )
-        else -> null
-    }
-
-    if (errorInfo != null) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("engine_error_card"),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.errorContainer
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.30f))
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ErrorOutline,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error
-                    )
-                    Text(
-                        text = errorInfo.first,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Text(
-                    text = errorInfo.second,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer
-                )
-                Text(
-                    text = "How to resolve: ${errorInfo.third}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    fontWeight = FontWeight.Medium
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Button(
-                    onClick = onRetry,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    ),
-                    modifier = Modifier.testTag("retry_model_setup_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_retry))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MicPermissionCard(
-    onRequestPermission: () -> Unit,
-    onOpenSettings: () -> Unit
-) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("mic_permission_card"),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.MicOff,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = stringResource(R.string.mic_permission_required_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            Text(
-                text = stringResource(R.string.mic_permission_required_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    onClick = onRequestPermission,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.testTag("grant_mic_permission_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Mic,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_grant_permission))
-                }
-                OutlinedButton(
-                    onClick = onOpenSettings,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.testTag("open_app_settings_button")
-                ) {
-                    Text(stringResource(R.string.action_open_settings))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LastDetectedSoundCard(
-    latestDetection: DetectionRecord?,
-    onViewHistoryClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("last_detected_sound_card"),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            .testTag("recent_detections_card"),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -628,16 +599,17 @@ private fun LastDetectedSoundCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.last_detected_header),
+                    text = echoString(R.string.home_recent_detections_title),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold
                 )
                 TextButton(
-                    onClick = onViewHistoryClick,
+                    onClick = onViewAllHistoryClick,
                     modifier = Modifier.testTag("view_history_link")
                 ) {
                     Text(
-                        text = "History",
+                        text = echoString(R.string.action_view_all),
                         style = MaterialTheme.typography.labelLarge
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -649,7 +621,7 @@ private fun LastDetectedSoundCard(
                 }
             }
 
-            if (latestDetection == null) {
+            if (recentDetections.isEmpty()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -673,90 +645,269 @@ private fun LastDetectedSoundCard(
                             )
                         }
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
-                            text = stringResource(R.string.no_detections_yet_title),
+                            text = echoString(R.string.home_no_detections_title),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = stringResource(R.string.no_detections_yet_body),
+                            text = echoString(R.string.home_no_detections_body),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             } else {
-                val category = SoundCategory.fromId(latestDetection.categoryId)
-                val confidencePct = (latestDetection.confidence * 100f).toInt().coerceIn(1, 100)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    recentDetections.forEach { record ->
+                        val category = SoundCategory.fromId(record.categoryId)
+                        val displayName = category?.let { echoString(it.nameRes) } ?: record.soundName
+                        val isCustom = category == null
 
-                Row(
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            if (category != null) {
+                                CategoryIconBadge(category = category, size = 44.dp, iconSize = 22.dp)
+                            } else {
+                                CustomSoundIconBadge(
+                                    contentDescription = displayName,
+                                    size = 44.dp,
+                                    iconSize = 22.dp
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = displayName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = LocaleHelper.formatDateTime(record.timestampMillis, echoLocale.language),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            SoundTypePill(isCustom = isCustom)
+                        }
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onViewAllHistoryClick,
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(vertical = 12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        .testTag("home_view_all_history_button")
                 ) {
-                    if (category != null) {
-                        CategoryIconBadge(category = category, size = 50.dp, iconSize = 26.dp)
-                    } else {
-                        CustomSoundIconBadge(
-                            contentDescription = latestDetection.soundName,
-                            size = 50.dp,
-                            iconSize = 26.dp
-                        )
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Text(
-                            text = latestDetection.soundName,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = formatDateTime(latestDetection.timestampMillis),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = if (category != null) {
-                                "YAMNet label: ${latestDetection.yamnetLabel}"
-                            } else {
-                                latestDetection.yamnetLabel
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Text(
-                            text = "$confidencePct%",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
-                    }
+                    Text(
+                        text = echoString(R.string.home_view_all_history),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
             }
         }
     }
 }
 
-private data class Quadruple<A, B, C, D>(
-    val first: A,
-    val second: B,
-    val third: C,
-    val fourth: D
+@Composable
+private fun SetupFeedbackSection(
+    modelState: ModelLoadState,
+    listeningState: ListeningState,
+    onRetry: () -> Unit
+) {
+    if (modelState is ModelLoadState.Downloading) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("model_downloading_card"),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = echoString(R.string.status_downloading_model),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${(modelState.progress * 100).toInt()}%",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { modelState.progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(999.dp)),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.primaryContainer
+                )
+                Text(
+                    text = echoString(R.string.status_downloading_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+
+    val hasError = listeningState is ListeningState.Error || modelState is ModelLoadState.Error
+    if (hasError) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("engine_error_card"),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.30f))
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ErrorOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                    Text(
+                        text = echoString(R.string.error_generic_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Text(
+                    text = echoString(R.string.error_mic_busy),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+                Button(
+                    onClick = onRetry,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    modifier = Modifier.testTag("retry_model_setup_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(echoString(R.string.action_retry))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MicPermissionCard(
+    onRequestPermission: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("mic_permission_card"),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MicOff,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = echoString(R.string.mic_permission_required_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Text(
+                text = echoString(R.string.mic_permission_required_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = onRequestPermission,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.testTag("grant_mic_permission_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Mic,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(echoString(R.string.action_grant_permission))
+                }
+                OutlinedButton(
+                    onClick = onOpenSettings,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.testTag("open_app_settings_button")
+                ) {
+                    Text(echoString(R.string.action_open_settings))
+                }
+            }
+        }
+    }
+}
+
+private data class StatusBadgeStyle(
+    val bgColor: androidx.compose.ui.graphics.Color,
+    val tintColor: androidx.compose.ui.graphics.Color,
+    val icon: ImageVector,
+    val label: String
 )

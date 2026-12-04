@@ -1,10 +1,11 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,10 +19,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.AlertDialog
@@ -47,30 +51,33 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
-import com.example.audio.ModelLoadState
-import com.example.audio.ModelSource
 import com.example.data.repository.UserPreferences
-import kotlin.math.roundToInt
+import com.example.ui.components.EchoLogoMark
+import com.example.util.AppLanguage
+import com.example.util.echoString
 
 @Composable
 fun SettingsScreen(
     preferences: UserPreferences,
-    modelState: ModelLoadState,
     totalHistoryCount: Int,
     hasNotificationPermission: Boolean,
-    onConfidenceThresholdChange: (Float) -> Unit,
-    onVibrationEnabledChange: (Boolean) -> Unit,
+    onLanguageSelected: (AppLanguage) -> Unit,
     onNotificationsEnabledChange: (Boolean) -> Unit,
     onRequestNotificationPermission: () -> Unit,
+    onVibrationEnabledChange: (Boolean) -> Unit,
     onTestVibration: () -> Unit,
+    onVisualAlertOverlayChange: (Boolean) -> Unit,
+    onAlertCooldownChange: (Int) -> Unit,
+    onConfidenceThresholdChange: (Float) -> Unit,
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -79,15 +86,16 @@ fun SettingsScreen(
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
+            shape = RoundedCornerShape(24.dp),
             title = {
                 Text(
-                    text = stringResource(R.string.history_clear_dialog_title),
+                    text = echoString(R.string.history_clear_dialog_title),
                     style = MaterialTheme.typography.titleLarge
                 )
             },
             text = {
                 Text(
-                    text = stringResource(R.string.history_clear_dialog_body),
+                    text = echoString(R.string.history_clear_dialog_body),
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -103,18 +111,18 @@ fun SettingsScreen(
                     ),
                     modifier = Modifier.testTag("settings_confirm_clear_history")
                 ) {
-                    Text(stringResource(R.string.action_clear))
+                    Text(echoString(R.string.action_clear))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
+                    Text(echoString(R.string.action_cancel))
                 }
             }
         )
     }
 
-    // Map sensitivity slider intuitively: right = higher sensitivity (lower confidence threshold)
+    // Slider maps intuitively: left = Low sensitivity (higher threshold), right = High sensitivity (lower threshold)
     val sensitivitySliderValue = (
         UserPreferences.MAX_CONFIDENCE_THRESHOLD +
             UserPreferences.MIN_CONFIDENCE_THRESHOLD -
@@ -124,11 +132,10 @@ fun SettingsScreen(
         UserPreferences.MAX_CONFIDENCE_THRESHOLD
     )
 
-    val thresholdPercent = (preferences.confidenceThreshold * 100f).roundToInt()
-    val sensitivityLabel = when {
-        preferences.confidenceThreshold <= 0.28f -> "High Sensitivity"
-        preferences.confidenceThreshold <= 0.50f -> "Balanced"
-        else -> "Strict (High Confidence)"
+    val sensitivityLevel = when {
+        preferences.confidenceThreshold <= 0.28f -> SensitivityLevel.HIGH
+        preferences.confidenceThreshold <= 0.50f -> SensitivityLevel.BALANCED
+        else -> SensitivityLevel.LOW
     }
 
     Box(
@@ -143,46 +150,253 @@ fun SettingsScreen(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = stringResource(R.string.settings_screen_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = echoString(R.string.settings_screen_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = echoString(R.string.settings_screen_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
-            // 1. Recognition Sensitivity Card
+            // 1. Language Section (English & Arabic with instant RTL switching)
             SettingsSectionCard(
-                title = stringResource(R.string.settings_sensitivity_title),
-                icon = Icons.Rounded.Tune
+                title = echoString(R.string.settings_language_title),
+                icon = Icons.Rounded.Language
             ) {
                 Text(
-                    text = stringResource(R.string.settings_sensitivity_desc),
+                    text = echoString(R.string.settings_language_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = sensitivityLabel,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
+                    LanguageOptionCard(
+                        primaryLabel = echoString(R.string.language_english_native),
+                        secondaryLabel = echoString(R.string.language_english),
+                        selected = preferences.language == AppLanguage.ENGLISH,
+                        onClick = { onLanguageSelected(AppLanguage.ENGLISH) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("language_option_english")
                     )
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
+
+                    LanguageOptionCard(
+                        primaryLabel = echoString(R.string.language_arabic_native),
+                        secondaryLabel = echoString(R.string.language_arabic),
+                        selected = preferences.language == AppLanguage.ARABIC,
+                        onClick = { onLanguageSelected(AppLanguage.ARABIC) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("language_option_arabic")
+                    )
+                }
+            }
+
+            // 2. Notifications Section
+            SettingsSectionCard(
+                title = echoString(R.string.settings_notifications_section),
+                icon = Icons.Rounded.NotificationsActive
+            ) {
+                SettingsSwitchRow(
+                    title = echoString(R.string.settings_notifications_title),
+                    description = echoString(R.string.settings_notifications_desc),
+                    checked = preferences.notificationsEnabled,
+                    onCheckedChange = onNotificationsEnabledChange,
+                    testTag = "notifications_switch"
+                )
+
+                if (preferences.notificationsEnabled && !hasNotificationPermission) {
+                    OutlinedButton(
+                        onClick = onRequestNotificationPermission,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.testTag("grant_notification_permission_button")
+                    ) {
+                        Text(echoString(R.string.settings_allow_notifications))
+                    }
+                }
+            }
+
+            // 3. Vibration Section
+            SettingsSectionCard(
+                title = echoString(R.string.settings_vibration_section),
+                icon = Icons.Rounded.Vibration
+            ) {
+                SettingsSwitchRow(
+                    title = echoString(R.string.settings_vibration_title),
+                    description = echoString(R.string.settings_vibration_desc),
+                    checked = preferences.vibrationEnabled,
+                    onCheckedChange = onVibrationEnabledChange,
+                    testTag = "vibration_switch"
+                )
+
+                if (preferences.vibrationEnabled) {
+                    OutlinedButton(
+                        onClick = onTestVibration,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.testTag("test_vibration_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Vibration,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(echoString(R.string.settings_test_vibration))
+                    }
+                }
+            }
+
+            // 4. Listening Preferences Section
+            SettingsSectionCard(
+                title = echoString(R.string.settings_listening_section),
+                icon = Icons.Rounded.Hearing
+            ) {
+                SettingsSwitchRow(
+                    title = echoString(R.string.settings_visual_popup_title),
+                    description = echoString(R.string.settings_visual_popup_desc),
+                    checked = preferences.visualAlertOverlayEnabled,
+                    onCheckedChange = onVisualAlertOverlayChange,
+                    testTag = "visual_popup_switch"
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = echoString(R.string.settings_cooldown_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = echoString(R.string.settings_cooldown_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val options = listOf(
+                            5 to R.string.settings_cooldown_5s,
+                            10 to R.string.settings_cooldown_10s,
+                            20 to R.string.settings_cooldown_20s
+                        )
+                        options.forEach { (seconds, labelRes) ->
+                            val selected = preferences.alertCooldownSeconds == seconds
+                            SelectablePillButton(
+                                label = echoString(labelRes),
+                                selected = selected,
+                                onClick = { onAlertCooldownChange(seconds) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("cooldown_option_${seconds}s")
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = "Min Confidence: $thresholdPercent%",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            text = echoString(R.string.settings_clear_history_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (totalHistoryCount > 0) {
+                                echoString(R.string.settings_clear_history_desc_count, totalHistoryCount)
+                            } else {
+                                echoString(R.string.settings_clear_history_empty)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    OutlinedButton(
+                        onClick = { showClearDialog = true },
+                        enabled = totalHistoryCount > 0,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (totalHistoryCount > 0) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            }
+                        ),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        ),
+                        modifier = Modifier.testTag("settings_clear_history_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(echoString(R.string.action_clear))
+                    }
+                }
+            }
+
+            // 5. Sound Sensitivity Section
+            SettingsSectionCard(
+                title = echoString(R.string.settings_sensitivity_title),
+                icon = Icons.Rounded.Tune
+            ) {
+                Text(
+                    text = echoString(R.string.settings_sensitivity_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SelectablePillButton(
+                        label = echoString(R.string.sensitivity_low),
+                        selected = sensitivityLevel == SensitivityLevel.LOW,
+                        onClick = { onConfidenceThresholdChange(0.65f) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("sensitivity_low")
+                    )
+                    SelectablePillButton(
+                        label = echoString(R.string.sensitivity_balanced),
+                        selected = sensitivityLevel == SensitivityLevel.BALANCED,
+                        onClick = { onConfidenceThresholdChange(0.35f) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("sensitivity_balanced")
+                    )
+                    SelectablePillButton(
+                        label = echoString(R.string.sensitivity_high),
+                        selected = sensitivityLevel == SensitivityLevel.HIGH,
+                        onClick = { onConfidenceThresholdChange(0.20f) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("sensitivity_high")
+                    )
                 }
 
                 Slider(
@@ -209,283 +423,266 @@ fun SettingsScreen(
                         .testTag("sensitivity_slider")
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Strict (85%)",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = "Sensitive (15%)",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            // 2. Alert Preferences Card
-            SettingsSectionCard(
-                title = stringResource(R.string.settings_alerts_title),
-                icon = Icons.Rounded.NotificationsActive
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Vibration,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.settings_vibration_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_vibration_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = preferences.vibrationEnabled,
-                        onCheckedChange = onVibrationEnabledChange,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary
-                        ),
-                        modifier = Modifier.testTag("vibration_switch")
-                    )
-                }
-
-                if (preferences.vibrationEnabled) {
-                    OutlinedButton(
-                        onClick = onTestVibration,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.testTag("test_vibration_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Vibration,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.settings_test_vibration))
-                    }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.NotificationsActive,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.settings_notifications_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_notifications_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = preferences.notificationsEnabled,
-                        onCheckedChange = onNotificationsEnabledChange,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary
-                        ),
-                        modifier = Modifier.testTag("notifications_switch")
-                    )
-                }
-
-                if (preferences.notificationsEnabled && !hasNotificationPermission) {
-                    OutlinedButton(
-                        onClick = onRequestNotificationPermission,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.testTag("grant_notification_permission_button")
-                    ) {
-                        Text("Allow Android Notification Permission")
-                    }
-                }
-            }
-
-            // 3. Detection History Data Management Card
-            SettingsSectionCard(
-                title = stringResource(R.string.settings_data_title),
-                icon = Icons.Rounded.DeleteOutline
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.settings_clear_history_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "$totalHistoryCount ${if (totalHistoryCount == 1) "record" else "records"} stored in Room Database",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    OutlinedButton(
-                        onClick = { showClearDialog = true },
-                        enabled = totalHistoryCount > 0,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(
-                            1.dp,
-                            if (totalHistoryCount > 0) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.outline
-                            }
-                        ),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        ),
-                        modifier = Modifier.testTag("settings_clear_history_button")
-                    ) {
-                        Text(stringResource(R.string.action_clear))
-                    }
-                }
-            }
-
-            // 4. Privacy Information Card
-            SettingsSectionCard(
-                title = stringResource(R.string.settings_privacy_title),
-                icon = Icons.Rounded.Security
-            ) {
                 Text(
-                    text = stringResource(R.string.settings_privacy_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = when (sensitivityLevel) {
+                        SensitivityLevel.LOW -> echoString(R.string.sensitivity_hint_low)
+                        SensitivityLevel.BALANCED -> echoString(R.string.sensitivity_hint_balanced)
+                        SensitivityLevel.HIGH -> echoString(R.string.sensitivity_hint_high)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Medium
                 )
             }
 
-            // 5. About SoundAware Card
+            // 6. About Echo Section
             SettingsSectionCard(
-                title = stringResource(R.string.settings_about_title),
+                title = echoString(R.string.settings_about_title),
                 icon = Icons.Rounded.Info
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Surface(
-                        modifier = Modifier.size(48.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.primary
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_soundaware_logo_1796408179481),
-                            contentDescription = stringResource(R.string.app_name),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    Column {
+                    EchoLogoMark(size = 54.dp, cornerRadius = 16.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "SoundAware v${BuildConfig.VERSION_NAME}",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = echoString(R.string.app_name),
+                            style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "MediaPipe Tasks Audio • YAMNet (521 classes)",
+                            text = echoString(R.string.settings_version_label, BuildConfig.VERSION_NAME),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
-                val modelStatusLabel = when (modelState) {
-                    is ModelLoadState.Ready -> when (modelState.source) {
-                        is ModelSource.BundledAsset -> "YAMNet Model: Pre-bundled Offline Asset (Ready)"
-                        is ModelSource.LocalFile -> "YAMNet Model: Cached On-Device (Ready)"
-                    }
-                    is ModelLoadState.Downloading -> "YAMNet Model: Downloading (${(modelState.progress * 100).toInt()}%)"
-                    is ModelLoadState.Error -> "YAMNet Model: Unavailable (${modelState.title})"
-                    else -> "YAMNet Model: Checking local storage…"
-                }
-
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = modelStatusLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Shield,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .size(18.dp)
+                        )
+                        Text(
+                            text = echoString(R.string.settings_privacy_promise),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
                 }
 
                 Text(
-                    text = stringResource(R.string.settings_about_body),
+                    text = echoString(R.string.settings_safety_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
         }
+    }
+}
+
+private enum class SensitivityLevel {
+    LOW,
+    BALANCED,
+    HIGH
+}
+
+@Composable
+private fun LanguageOptionCard(
+    primaryLabel: String,
+    secondaryLabel: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.RadioButton, onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        },
+        border = BorderStroke(
+            width = if (selected) 1.8.dp else 1.dp,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outline
+            }
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = primaryLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = secondaryLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectablePillButton(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.RadioButton, onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        }
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                textAlign = TextAlign.Center,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Switch, onClick = { onCheckedChange(!checked) })
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary
+            ),
+            modifier = Modifier.testTag(testTag)
+        )
     }
 }
 
 @Composable
 private fun SettingsSectionCard(
     title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     content: @Composable () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp)
-                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,

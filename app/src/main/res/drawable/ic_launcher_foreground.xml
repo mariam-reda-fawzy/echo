@@ -3,6 +3,9 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_soundaware_logo_1796408179481"
-        android:gravity="center" />
+        android:gravity="center">
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/echo_logo" />
+    </item>
 </layer-list>

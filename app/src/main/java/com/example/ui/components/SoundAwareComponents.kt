@@ -19,9 +19,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,12 +35,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MicNone
+import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -61,89 +65,114 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.audio.ActiveAlert
 import com.example.audio.ListeningState
 import com.example.model.SoundCategory
 import com.example.ui.theme.ActiveTeal
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.example.ui.theme.EchoObsidian
+import com.example.ui.theme.EchoWaveViolet
+import com.example.util.LocalEchoLocale
+import com.example.util.LocaleHelper
+import com.example.util.echoString
 
+/**
+ * Displays the official Echo logo untouched inside a crisp rounded obsidian badge,
+ * preserving its exact aspect ratio and visual appearance.
+ */
 @Composable
-fun SoundAwareBrandHeader(
-    activeCategoryCount: Int,
-    totalCategoryCount: Int,
-    onBadgeClick: () -> Unit,
+fun EchoLogoMark(
+    size: Dp = 44.dp,
+    cornerRadius: Dp = 13.dp,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+    Surface(
+        modifier = modifier.size(size),
+        shape = RoundedCornerShape(cornerRadius),
+        color = EchoObsidian,
+        shadowElevation = 2.dp
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(size * 0.06f)
         ) {
-            Surface(
-                modifier = Modifier.size(44.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.primary,
-                shadowElevation = 2.dp
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_soundaware_logo_1796408179481),
-                    contentDescription = stringResource(R.string.app_name),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+            Image(
+                painter = painterResource(id = R.drawable.echo_logo),
+                contentDescription = echoString(R.string.app_name),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+/**
+ * Minimal, flagship branded splash screen featuring the untouched official Echo logo
+ * seamlessly resting on its matching obsidian canvas, paired with the Echo wordmark.
+ */
+@Composable
+fun EchoSplashScreen(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(EchoObsidian)
+            .testTag("echo_splash_screen"),
+        contentAlignment = Alignment.Center
+    ) {
+        // Subtle ambient periwinkle radial halo matching the logo's acoustic waves
+        Box(
+            modifier = Modifier
+                .size(260.dp)
+                .background(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            EchoWaveViolet.copy(alpha = 0.22f),
+                            EchoWaveViolet.copy(alpha = 0.06f),
+                            Color.Transparent
+                        )
+                    ),
+                    shape = CircleShape
                 )
-            }
-            Column {
+        )
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+            modifier = Modifier.padding(horizontal = 32.dp)
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.echo_logo),
+                contentDescription = echoString(R.string.app_name),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(128.dp)
+            )
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    text = echoString(R.string.app_name),
+                    style = MaterialTheme.typography.displaySmall,
+                    color = Color.White,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "On-Device AI Accessibility",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-
-        Surface(
-            onClick = onBadgeClick,
-            shape = RoundedCornerShape(999.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            modifier = Modifier.testTag("active_sounds_badge")
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.GraphicEq,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = "$activeCategoryCount/$totalCategoryCount Active",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fontWeight = FontWeight.SemiBold
+                    text = echoString(R.string.app_tagline),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.72f),
+                    textAlign = TextAlign.Center
                 )
             }
         }
@@ -151,7 +180,7 @@ fun SoundAwareBrandHeader(
 }
 
 @Composable
-fun AcousticListeningOrb(
+fun EchoListeningVisualizer(
     listeningState: ListeningState,
     audioLevel: Float,
     modifier: Modifier = Modifier
@@ -163,7 +192,7 @@ fun AcousticListeningOrb(
     val primaryColor = MaterialTheme.colorScheme.primary
     val primaryContainer = MaterialTheme.colorScheme.primaryContainer
     val errorColor = MaterialTheme.colorScheme.error
-    val activeAccent = ActiveTeal
+    val waveAccent = EchoWaveViolet
 
     val smoothedLevel by animateFloatAsState(
         targetValue = if (isListening) audioLevel.coerceIn(0f, 1f) else 0f,
@@ -171,39 +200,39 @@ fun AcousticListeningOrb(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow
         ),
-        label = "audio_level"
+        label = "echo_audio_level"
     )
 
-    val infiniteTransition = rememberInfiniteTransition(label = "orb_pulse")
+    val infiniteTransition = rememberInfiniteTransition(label = "echo_wave_pulse")
     val pulsePhase by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            animation = tween(durationMillis = 2400, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "pulse_phase"
+        label = "wave_phase"
     )
     val breatheScale by infiniteTransition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.04f,
+        initialValue = 0.97f,
+        targetValue = 1.03f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "breathe_scale"
+        label = "breathe"
     )
 
     val statusDescription = when (listeningState) {
-        is ListeningState.Listening -> "Microphone actively listening for environmental sounds"
-        is ListeningState.Preparing -> "Preparing on-device YAMNet AI model"
-        is ListeningState.Error -> "Listening stopped due to an error"
-        is ListeningState.Idle -> "Microphone is idle and ready to listen"
+        is ListeningState.Listening -> echoString(R.string.status_listening_desc)
+        is ListeningState.Preparing -> echoString(R.string.status_initializing_desc)
+        is ListeningState.Error -> echoString(R.string.status_attention_needed)
+        is ListeningState.Idle -> echoString(R.string.status_idle_desc)
     }
 
     Box(
         modifier = modifier
-            .size(208.dp)
+            .size(188.dp)
             .semantics { contentDescription = statusDescription },
         contentAlignment = Alignment.Center
     ) {
@@ -213,60 +242,62 @@ fun AcousticListeningOrb(
             val coreRadius = maxRadius * 0.50f
 
             if (isListening) {
-                // Two expanding continuous acoustic rings modulated by live microphone RMS
                 for (i in 0..2) {
                     val phase = (pulsePhase + i * 0.33f) % 1f
-                    val radius = coreRadius + (maxRadius - coreRadius) * phase + (smoothedLevel * 12f)
-                    val alpha = (1f - phase) * (0.30f + smoothedLevel * 0.35f)
+                    val radius = coreRadius + (maxRadius - coreRadius) * phase + (smoothedLevel * 10f)
+                    val alpha = (1f - phase) * (0.28f + smoothedLevel * 0.32f)
                     drawCircle(
-                        color = primaryColor.copy(alpha = alpha.coerceIn(0f, 0.65f)),
+                        color = waveAccent.copy(alpha = alpha.coerceIn(0f, 0.6f)),
                         radius = radius.coerceAtMost(maxRadius),
                         center = center,
-                        style = Stroke(width = 3.dp.toPx())
+                        style = Stroke(width = 2.5.dp.toPx())
                     )
                 }
 
-                // Live energy halo right outside the core medallion
-                val energyRadius = coreRadius * (1.06f + smoothedLevel * 0.30f)
+                val haloRadius = coreRadius * (1.06f + smoothedLevel * 0.28f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            primaryColor.copy(alpha = 0.28f + smoothedLevel * 0.22f),
-                            activeAccent.copy(alpha = 0.10f),
+                            primaryColor.copy(alpha = 0.24f + smoothedLevel * 0.20f),
+                            ActiveTeal.copy(alpha = 0.08f),
                             Color.Transparent
                         ),
                         center = center,
-                        radius = energyRadius * 1.15f
+                        radius = haloRadius * 1.15f
                     ),
-                    radius = energyRadius.coerceAtMost(maxRadius),
+                    radius = haloRadius.coerceAtMost(maxRadius),
                     center = center
                 )
             } else {
-                // Calm concentric resting rings
+                val ringBase = if (isError) errorColor else primaryColor
                 drawCircle(
-                    color = (if (isError) errorColor else primaryColor).copy(alpha = 0.08f),
-                    radius = maxRadius * 0.88f,
+                    color = ringBase.copy(alpha = 0.07f),
+                    radius = maxRadius * 0.86f,
                     center = center
                 )
                 drawCircle(
-                    color = (if (isError) errorColor else primaryColor).copy(alpha = 0.14f),
-                    radius = maxRadius * 0.70f,
+                    color = ringBase.copy(alpha = 0.12f),
+                    radius = maxRadius * 0.68f,
                     center = center
                 )
             }
         }
 
-        // Core tactile medallion
-        val coreSize = if (isListening) (108.dp * (breatheScale + smoothedLevel * 0.06f)) else 108.dp
+        val coreSize = if (isListening) {
+            (98.dp * (breatheScale + smoothedLevel * 0.05f)).coerceAtMost(112.dp)
+        } else {
+            98.dp
+        }
+
         Surface(
-            modifier = Modifier.size(coreSize.coerceAtMost(122.dp)),
+            modifier = Modifier.size(coreSize),
             shape = CircleShape,
             color = when {
                 isError -> MaterialTheme.colorScheme.errorContainer
                 isListening -> primaryColor
                 else -> primaryContainer
             },
-            shadowElevation = if (isListening) 10.dp else 2.dp
+            shadowElevation = if (isListening) 8.dp else 1.dp
         ) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -274,54 +305,41 @@ fun AcousticListeningOrb(
                     .fillMaxSize()
                     .background(
                         brush = if (isListening) {
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    primaryColor,
-                                    Color(0xFF704CE0)
-                                )
-                            )
+                            Brush.linearGradient(listOf(primaryColor, waveAccent))
                         } else {
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    if (isError) MaterialTheme.colorScheme.errorContainer else primaryContainer,
-                                    if (isError) MaterialTheme.colorScheme.errorContainer else primaryContainer
-                                )
-                            )
+                            val flat = if (isError) {
+                                MaterialTheme.colorScheme.errorContainer
+                            } else {
+                                primaryContainer
+                            }
+                            Brush.linearGradient(listOf(flat, flat))
                         }
                     )
             ) {
                 when {
-                    isPreparing -> {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(40.dp),
-                            color = primaryColor,
-                            strokeWidth = 3.5.dp
-                        )
-                    }
-                    isError -> {
-                        Icon(
-                            imageVector = Icons.Rounded.ErrorOutline,
-                            contentDescription = null,
-                            tint = errorColor,
-                            modifier = Modifier.size(46.dp)
-                        )
-                    }
-                    isListening -> {
-                        Icon(
-                            imageVector = Icons.Rounded.Mic,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(48.dp)
-                        )
-                    }
-                    else -> {
-                        Icon(
-                            imageVector = Icons.Rounded.MicNone,
-                            contentDescription = null,
-                            tint = primaryColor,
-                            modifier = Modifier.size(46.dp)
-                        )
-                    }
+                    isPreparing -> CircularProgressIndicator(
+                        modifier = Modifier.size(38.dp),
+                        color = primaryColor,
+                        strokeWidth = 3.5.dp
+                    )
+                    isError -> Icon(
+                        imageVector = Icons.Rounded.ErrorOutline,
+                        contentDescription = null,
+                        tint = errorColor,
+                        modifier = Modifier.size(44.dp)
+                    )
+                    isListening -> Icon(
+                        imageVector = Icons.Rounded.Mic,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(44.dp)
+                    )
+                    else -> Icon(
+                        imageVector = Icons.Rounded.MicOff,
+                        contentDescription = null,
+                        tint = primaryColor,
+                        modifier = Modifier.size(40.dp)
+                    )
                 }
             }
         }
@@ -331,9 +349,12 @@ fun AcousticListeningOrb(
 @Composable
 fun ActiveAlertBanner(
     alert: ActiveAlert?,
+    onExpand: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val echoLocale = LocalEchoLocale.current
+
     AnimatedVisibility(
         visible = alert != null,
         enter = fadeIn(tween(220)) + expandVertically(spring(stiffness = Spring.StiffnessMediumLow)),
@@ -352,19 +373,28 @@ fun ActiveAlertBanner(
                 MaterialTheme.colorScheme.onPrimary
             }
             val alertIcon = alert.category?.icon ?: Icons.Rounded.GraphicEq
+            val soundTitle = alert.category?.let { echoString(it.alertTitleRes) }
+                ?: alert.customSoundName.orEmpty()
+            val alertBody = alert.category?.let { echoString(it.alertMessageRes) }
+                ?: echoString(R.string.alert_custom_message, alert.customSoundName.orEmpty())
+            val timeFormatted = LocaleHelper.formatTimeOnly(alert.timestampMillis, echoLocale.language)
 
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clickable(onClick = onExpand)
                     .testTag("active_alert_banner"),
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = containerColor,
                     contentColor = contentColor
                 ),
                 elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -372,45 +402,56 @@ fun ActiveAlertBanner(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.weight(1f)
                         ) {
                             Surface(
-                                shape = CircleShape,
+                                shape = RoundedCornerShape(16.dp),
                                 color = contentColor.copy(alpha = 0.20f),
-                                modifier = Modifier.size(40.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = alertIcon,
                                         contentDescription = null,
                                         tint = contentColor,
-                                        modifier = Modifier.size(22.dp)
+                                        modifier = Modifier.size(26.dp)
                                     )
                                 }
                             }
-                            Column {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.NotificationsActive,
+                                        imageVector = if (alert.isHighPriority) {
+                                            Icons.Rounded.PriorityHigh
+                                        } else {
+                                            Icons.Rounded.NotificationsActive
+                                        },
                                         contentDescription = null,
                                         tint = contentColor,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                     Text(
-                                        text = alert.alertTitle,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = contentColor,
-                                        fontWeight = FontWeight.Bold
+                                        text = if (alert.isHighPriority) {
+                                            echoString(R.string.alert_urgent_badge)
+                                        } else {
+                                            echoString(R.string.alert_detected_badge)
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = contentColor.copy(alpha = 0.92f),
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                                 Text(
-                                    text = "${formatTimeOnly(alert.timestampMillis)} • ${(alert.confidence * 100).toInt()}% match",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = contentColor.copy(alpha = 0.88f)
+                                    text = soundTitle,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = contentColor,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -421,51 +462,227 @@ fun ActiveAlertBanner(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.action_dismiss),
+                                contentDescription = echoString(R.string.action_dismiss),
                                 tint = contentColor
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
                     Text(
-                        text = alert.alertMessage,
+                        text = alertBody,
                         style = MaterialTheme.typography.bodyMedium,
                         color = contentColor
                     )
-
-                    Spacer(modifier = Modifier.height(12.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = alert.sourceLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = contentColor.copy(alpha = 0.85f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AccessTime,
+                                contentDescription = null,
+                                tint = contentColor.copy(alpha = 0.9f),
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = echoString(R.string.alert_detected_at, timeFormatted),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = contentColor.copy(alpha = 0.92f)
+                            )
+                        }
+
                         Button(
                             onClick = onDismiss,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = contentColor,
                                 contentColor = containerColor
                             ),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                             modifier = Modifier.testTag("dismiss_alert_button")
                         ) {
                             Text(
-                                text = stringResource(R.string.action_dismiss),
+                                text = echoString(R.string.action_dismiss),
                                 style = MaterialTheme.typography.labelLarge
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * High-contrast, unmistakable full-focus Sound Alert modal for maximum accessibility.
+ */
+@Composable
+fun FullSoundAlertDialog(
+    alert: ActiveAlert,
+    onDismiss: () -> Unit
+) {
+    val echoLocale = LocalEchoLocale.current
+    val containerColor = if (alert.isHighPriority) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+    val contentColor = if (alert.isHighPriority) {
+        MaterialTheme.colorScheme.onError
+    } else {
+        MaterialTheme.colorScheme.onPrimary
+    }
+    val alertIcon = alert.category?.icon ?: Icons.Rounded.GraphicEq
+    val soundTitle = alert.category?.let { echoString(it.alertTitleRes) }
+        ?: alert.customSoundName.orEmpty()
+    val alertBody = alert.category?.let { echoString(it.alertMessageRes) }
+        ?: echoString(R.string.alert_custom_message, alert.customSoundName.orEmpty())
+    val timeFormatted = LocaleHelper.formatTimeOnly(alert.timestampMillis, echoLocale.language)
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .testTag("full_sound_alert_dialog"),
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = containerColor,
+                contentColor = contentColor
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = contentColor.copy(alpha = 0.18f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (alert.isHighPriority) {
+                                Icons.Rounded.PriorityHigh
+                            } else {
+                                Icons.Rounded.NotificationsActive
+                            },
+                            contentDescription = null,
+                            tint = contentColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = if (alert.isHighPriority) {
+                                echoString(R.string.alert_urgent_badge)
+                            } else {
+                                echoString(R.string.alert_detected_badge)
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = contentColor
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = CircleShape,
+                    color = contentColor.copy(alpha = 0.22f),
+                    modifier = Modifier.size(92.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = alertIcon,
+                            contentDescription = null,
+                            tint = contentColor,
+                            modifier = Modifier.size(48.dp)
+                        )
+                    }
+                }
+
+                Text(
+                    text = soundTitle,
+                    style = MaterialTheme.typography.displaySmall,
+                    color = contentColor,
+                    textAlign = TextAlign.Center,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    text = alertBody,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = contentColor.copy(alpha = 0.94f),
+                    textAlign = TextAlign.Center
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = contentColor.copy(alpha = 0.15f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AccessTime,
+                            contentDescription = null,
+                            tint = contentColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = echoString(R.string.alert_detected_at, timeFormatted),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = contentColor
+                        )
+                        Text(
+                            text = "•",
+                            color = contentColor.copy(alpha = 0.7f)
+                        )
+                        Text(
+                            text = if (alert.isCustom) {
+                                echoString(R.string.badge_custom)
+                            } else {
+                                echoString(R.string.badge_predefined)
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            color = contentColor
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Button(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(18.dp),
+                    contentPadding = PaddingValues(vertical = 16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = contentColor,
+                        contentColor = containerColor
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("full_alert_dismiss_button")
+                ) {
+                    Text(
+                        text = echoString(R.string.action_dismiss),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
@@ -487,7 +704,7 @@ fun CategoryIconBadge(
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = category.icon,
-                contentDescription = category.displayName,
+                contentDescription = echoString(category.nameRes),
                 tint = category.accentColor,
                 modifier = Modifier.size(iconSize)
             )
@@ -497,7 +714,7 @@ fun CategoryIconBadge(
 
 @Composable
 fun CustomSoundIconBadge(
-    contentDescription: String = "Custom sound",
+    contentDescription: String,
     size: Dp = 46.dp,
     iconSize: Dp = 24.dp,
     modifier: Modifier = Modifier
@@ -505,7 +722,8 @@ fun CustomSoundIconBadge(
     Surface(
         modifier = modifier.size(size),
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.primaryContainer
+        color = MaterialTheme.colorScheme.primaryContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -518,12 +736,34 @@ fun CustomSoundIconBadge(
     }
 }
 
-fun formatDateTime(timestampMillis: Long): String {
-    val formatter = SimpleDateFormat("MMM d, yyyy • h:mm:ss a", Locale.getDefault())
-    return formatter.format(Date(timestampMillis))
-}
-
-fun formatTimeOnly(timestampMillis: Long): String {
-    val formatter = SimpleDateFormat("h:mm:ss a", Locale.getDefault())
-    return formatter.format(Date(timestampMillis))
+@Composable
+fun SoundTypePill(
+    isCustom: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(8.dp),
+        color = if (isCustom) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        }
+    ) {
+        Text(
+            text = if (isCustom) {
+                echoString(R.string.badge_custom)
+            } else {
+                echoString(R.string.badge_predefined)
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = if (isCustom) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+        )
+    }
 }

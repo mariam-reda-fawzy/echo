@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.SoundAwareApplication
 import com.example.alert.AlertManager
+import com.example.audio.ActiveAlert
 import com.example.audio.MonitoringSnapshot
 import com.example.audio.SoundMonitoringController
 import com.example.audio.custom.AudioFileImporter
@@ -20,18 +21,21 @@ import com.example.data.repository.DetectionHistoryRepository
 import com.example.data.repository.UserPreferences
 import com.example.data.repository.UserPreferencesRepository
 import com.example.model.SoundCategory
+import com.example.util.AppLanguage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
 
 sealed class HistoryFilter {
     data object All : HistoryFilter()
+    data object PredefinedAll : HistoryFilter()
     data object CustomSounds : HistoryFilter()
     data class Predefined(val category: SoundCategory) : HistoryFilter()
 }
@@ -55,6 +59,7 @@ data class SoundAwareUiState(
     val monitoring: MonitoringSnapshot = MonitoringSnapshot(),
     val preferences: UserPreferences = UserPreferences(),
     val latestDetection: DetectionRecord? = null,
+    val recentDetections: List<DetectionRecord> = emptyList(),
     val filteredHistory: List<DetectionRecord> = emptyList(),
     val selectedHistoryFilter: HistoryFilter = HistoryFilter.All,
     val totalHistoryCount: Int = 0,
@@ -85,9 +90,16 @@ class SoundAwareViewModel(
     private val filteredHistoryFlow = _selectedHistoryFilter.flatMapLatest { filter ->
         when (filter) {
             HistoryFilter.All -> historyRepository.allDetections
+            HistoryFilter.PredefinedAll -> historyRepository.allDetections.map { records ->
+                records.filter { SoundCategory.fromId(it.categoryId) != null }
+            }
             HistoryFilter.CustomSounds -> historyRepository.customSoundDetections
             is HistoryFilter.Predefined -> historyRepository.detectionsByCategory(filter.category.id)
         }
+    }
+
+    private val recentDetectionsFlow = historyRepository.allDetections.map { list ->
+        list.take(3)
     }
 
     private val editorStateFlow = combine(
@@ -110,6 +122,7 @@ class SoundAwareViewModel(
         monitoringController.state,
         preferencesRepository.userPreferencesFlow,
         historyRepository.latestDetection,
+        recentDetectionsFlow,
         filteredHistoryFlow,
         _selectedHistoryFilter,
         historyRepository.detectionCount,
@@ -122,12 +135,13 @@ class SoundAwareViewModel(
             monitoring = values[0] as MonitoringSnapshot,
             preferences = values[1] as UserPreferences,
             latestDetection = values[2] as DetectionRecord?,
-            filteredHistory = values[3] as List<DetectionRecord>,
-            selectedHistoryFilter = values[4] as HistoryFilter,
-            totalHistoryCount = values[5] as Int,
-            customSounds = values[6] as List<CustomSoundEntity>,
-            editorState = values[7] as CustomSampleEditorState,
-            playingCustomSoundId = values[8] as Long?
+            recentDetections = values[3] as List<DetectionRecord>,
+            filteredHistory = values[4] as List<DetectionRecord>,
+            selectedHistoryFilter = values[5] as HistoryFilter,
+            totalHistoryCount = values[6] as Int,
+            customSounds = values[7] as List<CustomSoundEntity>,
+            editorState = values[8] as CustomSampleEditorState,
+            playingCustomSoundId = values[9] as Long?
         )
     }.stateIn(
         scope = viewModelScope,
@@ -193,14 +207,32 @@ class SoundAwareViewModel(
         }
     }
 
+    fun setLanguage(language: AppLanguage) {
+        alertManager.setLanguage(language)
+        viewModelScope.launch {
+            preferencesRepository.setLanguage(language)
+        }
+    }
+
+    fun setVisualAlertOverlayEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setVisualAlertOverlayEnabled(enabled)
+        }
+    }
+
+    fun setAlertCooldownSeconds(seconds: Int) {
+        viewModelScope.launch {
+            preferencesRepository.setAlertCooldownSeconds(seconds)
+        }
+    }
+
     fun testVibration() {
         alertManager.testVibration()
     }
 
-    // --- Custom Sound Recognition ("My Sounds") ---
+    // --- Custom Sound Recognition ---
 
     fun startCustomSampleRecording() {
-        // Release monitoring AudioRecord first so there is never a duplicate microphone session
         monitoringController.pauseMonitoringForSampleRecording()
         _importError.value = null
         _importedDraft.value = null
@@ -364,11 +396,22 @@ class SoundAwareViewModel(
     }
 
     fun triggerCustomSoundAlertPreview(sound: CustomSoundEntity) {
+        val now = System.currentTimeMillis()
+        monitoringController.showAlertPreview(
+            ActiveAlert(
+                category = null,
+                customSoundName = sound.name,
+                isCustom = true,
+                isHighPriority = false,
+                confidence = sound.confidenceThreshold,
+                timestampMillis = now
+            )
+        )
         alertManager.triggerCustomSoundAlert(
             customSoundId = sound.id,
             soundName = sound.name,
             confidence = sound.confidenceThreshold,
-            timestampMillis = System.currentTimeMillis(),
+            timestampMillis = now,
             notificationsEnabled = sound.notificationEnabled,
             vibrationEnabled = sound.vibrationEnabled
         )

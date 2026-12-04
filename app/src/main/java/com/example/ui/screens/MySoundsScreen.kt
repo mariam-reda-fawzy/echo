@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +32,7 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -39,6 +40,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,11 +55,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,39 +69,38 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.audio.LiveCustomTestStatus
 import com.example.data.local.CustomSoundEntity
-import com.example.ui.CustomSampleEditorState
+import com.example.model.SoundCategory
+import com.example.ui.components.CategoryIconBadge
 import com.example.ui.components.CustomSoundIconBadge
+import com.example.ui.components.SoundTypePill
 import com.example.ui.theme.ActiveTeal
 import com.example.ui.theme.ActiveTealContainer
+import com.example.ui.theme.AlertRed
+import com.example.ui.theme.AlertRedContainer
 import com.example.ui.theme.WarningAmber
 import com.example.ui.theme.WarningAmberContainer
+import com.example.util.LocalEchoLocale
+import com.example.util.LocaleHelper
+import com.example.util.echoString
 import java.io.File
-import kotlin.math.roundToInt
+
+private enum class MySoundsSectionFilter {
+    ALL,
+    CUSTOM,
+    PREDEFINED
+}
 
 @Composable
 fun MySoundsScreen(
+    enabledCategoryIds: Set<String>,
     customSounds: List<CustomSoundEntity>,
-    editorState: CustomSampleEditorState,
     liveCustomTest: LiveCustomTestStatus?,
     playingCustomSoundId: Long?,
-    onStartSampleRecording: () -> Unit,
-    onStopSampleRecording: () -> Unit,
-    onLaunchAudioImporter: () -> Unit,
-    onPlayDraftSample: (String) -> Unit,
-    onSaveCustomSound: (
-        existing: CustomSoundEntity?,
-        name: String,
-        filePath: String,
-        durationMs: Long,
-        sourceType: String,
-        signatureCsv: String,
-        vibrationEnabled: Boolean,
-        notificationEnabled: Boolean,
-        confidenceThreshold: Float,
-        cooldownSeconds: Int
-    ) -> Unit,
-    onDismissEditor: (discardTempPath: String?) -> Unit,
-    onToggleEnabled: (CustomSoundEntity, Boolean) -> Unit,
+    onToggleCategory: (SoundCategory, Boolean) -> Unit,
+    onSetAllCategories: (Boolean) -> Unit,
+    onAddCustomSoundClick: () -> Unit,
+    onEditCustomSoundClick: (CustomSoundEntity) -> Unit,
+    onToggleCustomEnabled: (CustomSoundEntity, Boolean) -> Unit,
     onDeleteCustomSound: (CustomSoundEntity) -> Unit,
     onPlayCustomSound: (CustomSoundEntity) -> Unit,
     onStartLiveTest: (CustomSoundEntity) -> Unit,
@@ -104,61 +108,27 @@ fun MySoundsScreen(
     onTriggerAlertPreview: (CustomSoundEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showAddDialog by remember { mutableStateOf(false) }
-    var editingSound by remember { mutableStateOf<CustomSoundEntity?>(null) }
+    var selectedFilter by rememberSaveable { mutableStateOf(MySoundsSectionFilter.ALL) }
     var deletingSound by remember { mutableStateOf<CustomSoundEntity?>(null) }
     var testingSound by remember { mutableStateOf<CustomSoundEntity?>(null) }
 
-    val activeReadyCount = customSounds.count { it.isEnabled && it.isReady && File(it.filePath).exists() }
+    val activeBuiltInCount = enabledCategoryIds.size
+    val activeCustomCount = customSounds.count { it.isEnabled && it.isReady && File(it.filePath).exists() }
+    val allBuiltInEnabled = enabledCategoryIds.size == SoundCategory.entries.size
 
-    // Add / Edit Custom Sound Dialog
-    if (showAddDialog || editingSound != null) {
-        val target = editingSound
-        AddEditCustomSoundDialog(
-            existingSound = target,
-            editorState = editorState,
-            onStartRecording = onStartSampleRecording,
-            onStopRecording = onStopSampleRecording,
-            onImportAudioClick = onLaunchAudioImporter,
-            onPlayDraft = onPlayDraftSample,
-            onSave = { name, path, durationMs, sourceType, sigCsv, vib, notif, threshold, cooldown ->
-                onSaveCustomSound(
-                    target,
-                    name,
-                    path,
-                    durationMs,
-                    sourceType,
-                    sigCsv,
-                    vib,
-                    notif,
-                    threshold,
-                    cooldown
-                )
-                showAddDialog = false
-                editingSound = null
-            },
-            onDismiss = { unsavedPath ->
-                onDismissEditor(unsavedPath)
-                showAddDialog = false
-                editingSound = null
-            }
-        )
-    }
-
-    // Delete Confirmation Dialog
     deletingSound?.let { soundToDelete ->
         AlertDialog(
             onDismissRequest = { deletingSound = null },
             shape = RoundedCornerShape(24.dp),
             title = {
                 Text(
-                    text = "Delete \"${soundToDelete.name}\"?",
+                    text = echoString(R.string.custom_delete_title, soundToDelete.name),
                     style = MaterialTheme.typography.titleLarge
                 )
             },
             text = {
                 Text(
-                    text = "This removes the custom sound and its saved audio recording from your device.",
+                    text = echoString(R.string.custom_delete_body),
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -174,18 +144,17 @@ fun MySoundsScreen(
                     ),
                     modifier = Modifier.testTag("confirm_delete_custom_sound")
                 ) {
-                    Text("Delete")
+                    Text(echoString(R.string.action_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deletingSound = null }) {
-                    Text(stringResource(R.string.action_cancel))
+                    Text(echoString(R.string.action_cancel))
                 }
             }
         )
     }
 
-    // Live Test Custom Sound Dialog
     testingSound?.let { soundToTest ->
         TestCustomSoundDialog(
             sound = soundToTest,
@@ -213,39 +182,31 @@ fun MySoundsScreen(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header + Add Custom Sound CTA
+            // Header + Add Custom Sound CTA + Clean Filter Chips
             item(key = "header") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.my_sounds_title),
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            Text(
-                                text = "$activeReadyCount of ${customSounds.size} custom ${if (customSounds.size == 1) "sound" else "sounds"} active",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = echoString(R.string.my_sounds_title),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = echoString(R.string.my_sounds_subtitle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = echoString(R.string.my_sounds_summary, activeBuiltInCount, activeCustomCount),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
 
-                    Text(
-                        text = stringResource(R.string.my_sounds_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
                     Button(
-                        onClick = { showAddDialog = true },
-                        shape = RoundedCornerShape(16.dp),
-                        contentPadding = PaddingValues(vertical = 14.dp, horizontal = 18.dp),
+                        onClick = onAddCustomSoundClick,
+                        shape = RoundedCornerShape(18.dp),
+                        contentPadding = PaddingValues(vertical = 15.dp, horizontal = 18.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
@@ -257,133 +218,303 @@ fun MySoundsScreen(
                         Icon(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = null,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.action_add_custom_sound),
-                            style = MaterialTheme.typography.labelLarge
+                            text = echoString(R.string.action_add_custom_sound),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
                         )
                     }
-                }
-            }
 
-            // On-Device Acoustic Feature Matching Info Card
-            item(key = "feature_matching_info") {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.Top
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Tune,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .padding(top = 2.dp)
-                                .size(22.dp)
+                        FilterChip(
+                            selected = selectedFilter == MySoundsSectionFilter.ALL,
+                            onClick = { selectedFilter = MySoundsSectionFilter.ALL },
+                            label = { Text(echoString(R.string.my_sounds_filter_all)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            modifier = Modifier.testTag("my_sounds_filter_all")
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = "Local Feature Matching (Alongside YAMNet)",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Custom sounds use on-device MFCC & spectral similarity matching on the same microphone stream as YAMNet. All recordings remain strictly in private app storage.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.90f)
-                            )
-                        }
+                        FilterChip(
+                            selected = selectedFilter == MySoundsSectionFilter.PREDEFINED,
+                            onClick = { selectedFilter = MySoundsSectionFilter.PREDEFINED },
+                            label = { Text(echoString(R.string.my_sounds_filter_predefined)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            modifier = Modifier.testTag("my_sounds_filter_predefined")
+                        )
+                        FilterChip(
+                            selected = selectedFilter == MySoundsSectionFilter.CUSTOM,
+                            onClick = { selectedFilter = MySoundsSectionFilter.CUSTOM },
+                            label = { Text(echoString(R.string.my_sounds_filter_custom)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            modifier = Modifier.testTag("my_sounds_filter_custom")
+                        )
                     }
                 }
             }
 
-            if (customSounds.isEmpty()) {
-                item(key = "empty_state") {
-                    Card(
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            // Custom Sounds Section (clearly distinguished visually)
+            if (selectedFilter == MySoundsSectionFilter.ALL || selectedFilter == MySoundsSectionFilter.CUSTOM) {
+                item(key = "section_custom_header") {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 6.dp)
-                            .testTag("my_sounds_empty_state")
+                            .padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = echoString(R.string.my_sounds_section_custom),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                fontWeight = FontWeight.Bold
+                            )
+                            SoundTypePill(isCustom = true)
+                        }
+                    }
+                }
+
+                if (customSounds.isEmpty()) {
+                    item(key = "custom_empty_card") {
+                        Card(
+                            shape = RoundedCornerShape(22.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(28.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                .testTag("my_sounds_empty_state")
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(64.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(22.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.GraphicEq,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(34.dp)
-                                    )
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    modifier = Modifier.size(54.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.GraphicEq,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                    }
                                 }
+                                Text(
+                                    text = echoString(R.string.my_sounds_empty_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    text = echoString(R.string.my_sounds_empty_body),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
                             }
+                        }
+                    }
+                } else {
+                    items(
+                        items = customSounds,
+                        key = { "custom_${it.id}" }
+                    ) { sound ->
+                        CustomSoundCard(
+                            sound = sound,
+                            isPlaying = playingCustomSoundId == sound.id,
+                            onToggleEnabled = { enabled -> onToggleCustomEnabled(sound, enabled) },
+                            onPlay = { onPlayCustomSound(sound) },
+                            onTest = { testingSound = sound },
+                            onEdit = { onEditCustomSoundClick(sound) },
+                            onDelete = { deletingSound = sound }
+                        )
+                    }
+                }
+            }
+
+            // Predefined / Built-in Sounds Section
+            if (selectedFilter == MySoundsSectionFilter.ALL || selectedFilter == MySoundsSectionFilter.PREDEFINED) {
+                item(key = "section_predefined_header") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Text(
-                                text = stringResource(R.string.my_sounds_empty_title),
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center
+                                text = echoString(R.string.my_sounds_section_predefined),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                fontWeight = FontWeight.Bold
                             )
+                            SoundTypePill(isCustom = false)
+                        }
+
+                        TextButton(
+                            onClick = { onSetAllCategories(!allBuiltInEnabled) },
+                            modifier = Modifier.testTag("toggle_all_sounds_button")
+                        ) {
                             Text(
-                                text = stringResource(R.string.my_sounds_empty_body),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
+                                text = if (allBuiltInEnabled) {
+                                    echoString(R.string.action_disable_all)
+                                } else {
+                                    echoString(R.string.action_enable_all)
+                                },
+                                style = MaterialTheme.typography.labelLarge
                             )
                         }
                     }
                 }
-            } else {
+
                 items(
-                    items = customSounds,
-                    key = { it.id }
-                ) { sound ->
-                    CustomSoundItemCard(
-                        sound = sound,
-                        isPlaying = playingCustomSoundId == sound.id,
-                        onToggleEnabled = { enabled -> onToggleEnabled(sound, enabled) },
-                        onPlay = { onPlayCustomSound(sound) },
-                        onTest = { testingSound = sound },
-                        onEdit = { editingSound = sound },
-                        onDelete = { deletingSound = sound }
+                    items = SoundCategory.entries,
+                    key = { "predefined_${it.id}" }
+                ) { category ->
+                    val isEnabled = category.id in enabledCategoryIds
+                    PredefinedSoundCard(
+                        category = category,
+                        enabled = isEnabled,
+                        onToggle = { checked -> onToggleCategory(category, checked) }
                     )
                 }
             }
 
             item(key = "bottom_spacer") {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun PredefinedSoundCard(
+    category: SoundCategory,
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("sound_card_${category.id}"),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(
+            width = if (enabled) 1.5.dp else 1.dp,
+            color = if (enabled) {
+                category.accentColor.copy(alpha = 0.35f)
+            } else {
+                MaterialTheme.colorScheme.outline
+            }
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (enabled) 1.dp else 0.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Switch, onClick = { onToggle(!enabled) })
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            CategoryIconBadge(category = category, size = 48.dp, iconSize = 24.dp)
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = echoString(category.nameRes),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (category.isHighPriority) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = AlertRedContainer
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PriorityHigh,
+                                    contentDescription = null,
+                                    tint = AlertRed,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = echoString(R.string.badge_urgent),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = AlertRed,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+                Text(
+                    text = echoString(category.descriptionRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Switch(
+                checked = enabled,
+                onCheckedChange = onToggle,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary
+                ),
+                modifier = Modifier.testTag("sound_switch_${category.id}")
+            )
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CustomSoundItemCard(
+private fun CustomSoundCard(
     sound: CustomSoundEntity,
     isPlaying: Boolean,
     onToggleEnabled: (Boolean) -> Unit,
@@ -392,10 +523,10 @@ private fun CustomSoundItemCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val echoLocale = LocalEchoLocale.current
     val fileExists = remember(sound.filePath) { File(sound.filePath).exists() }
     val readyForDetection = sound.isReady && fileExists && sound.featureSignatureCsv.isNotBlank()
-    val thresholdPct = (sound.confidenceThreshold * 100f).roundToInt()
-    val durationSec = "%.1fs".format(sound.durationMs / 1000f)
+    val durationLabel = LocaleHelper.formatDurationSeconds(sound.durationMs, echoLocale.language)
     val isImported = sound.sourceType == CustomSoundEntity.SOURCE_IMPORTED
 
     Card(
@@ -409,7 +540,7 @@ private fun CustomSoundItemCard(
         border = BorderStroke(
             width = if (sound.isEnabled && readyForDetection) 1.5.dp else 1.dp,
             color = if (sound.isEnabled && readyForDetection) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.40f)
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
             } else {
                 MaterialTheme.colorScheme.outline
             }
@@ -422,7 +553,6 @@ private fun CustomSoundItemCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Top Row: Badge + Name + Ready Indicator + Enable Switch
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -472,9 +602,9 @@ private fun CustomSoundItemCard(
                                 )
                                 Text(
                                     text = if (readyForDetection) {
-                                        stringResource(R.string.custom_sound_ready)
+                                        echoString(R.string.custom_sound_ready)
                                     } else {
-                                        stringResource(R.string.custom_sound_not_ready)
+                                        echoString(R.string.custom_sound_not_ready)
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (readyForDetection) ActiveTeal else WarningAmber,
@@ -484,7 +614,7 @@ private fun CustomSoundItemCard(
                         }
 
                         Text(
-                            text = "• $durationSec",
+                            text = "• ${echoString(R.string.duration_seconds_short, durationLabel)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -503,36 +633,42 @@ private fun CustomSoundItemCard(
                 )
             }
 
-            // Metadata Chips: Source, Alerts, Threshold, Cooldown
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                InfoMiniPill(
+                SoundMetaPill(
                     icon = if (isImported) Icons.Rounded.AudioFile else Icons.Rounded.Mic,
-                    label = if (isImported) "Imported" else "Recorded"
+                    label = if (isImported) {
+                        echoString(R.string.custom_source_imported)
+                    } else {
+                        echoString(R.string.custom_source_recorded)
+                    }
                 )
-                InfoMiniPill(
+                SoundMetaPill(
                     icon = if (sound.notificationEnabled) {
                         Icons.Rounded.NotificationsActive
                     } else {
                         Icons.Rounded.NotificationsOff
                     },
-                    label = if (sound.notificationEnabled) "Notify On" else "Notify Off"
+                    label = if (sound.notificationEnabled) {
+                        echoString(R.string.custom_notify_on)
+                    } else {
+                        echoString(R.string.custom_notify_off)
+                    }
                 )
-                InfoMiniPill(
+                SoundMetaPill(
                     icon = Icons.Rounded.Vibration,
-                    label = if (sound.vibrationEnabled) "Vibrate On" else "Vibrate Off"
-                )
-                InfoMiniPill(
-                    icon = Icons.Rounded.Tune,
-                    label = "Match ≥ $thresholdPct% • ${sound.cooldownSeconds}s"
+                    label = if (sound.vibrationEnabled) {
+                        echoString(R.string.custom_vibrate_on)
+                    } else {
+                        echoString(R.string.custom_vibrate_off)
+                    }
                 )
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
 
-            // Action Row: Test, Play, Edit, Delete
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -554,7 +690,7 @@ private fun CustomSoundItemCard(
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = "Test",
+                            text = echoString(R.string.action_test),
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
@@ -572,7 +708,11 @@ private fun CustomSoundItemCard(
                         )
                         Spacer(modifier = Modifier.width(2.dp))
                         Text(
-                            text = if (isPlaying) "Playing" else "Play",
+                            text = if (isPlaying) {
+                                echoString(R.string.action_playing)
+                            } else {
+                                echoString(R.string.action_play)
+                            },
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
@@ -586,12 +726,12 @@ private fun CustomSoundItemCard(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Edit,
-                            contentDescription = "Edit ${sound.name}",
+                            contentDescription = echoString(R.string.action_edit),
                             modifier = Modifier.size(17.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Edit",
+                            text = echoString(R.string.action_edit),
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
@@ -606,8 +746,8 @@ private fun CustomSoundItemCard(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = "Delete ${sound.name}",
-                            modifier = Modifier.size(17.dp)
+                            contentDescription = echoString(R.string.action_delete),
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -617,8 +757,8 @@ private fun CustomSoundItemCard(
 }
 
 @Composable
-private fun InfoMiniPill(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun SoundMetaPill(
+    icon: ImageVector,
     label: String
 ) {
     Surface(

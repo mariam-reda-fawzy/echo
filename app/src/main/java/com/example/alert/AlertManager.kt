@@ -19,38 +19,51 @@ import com.example.MainActivity
 import com.example.R
 import com.example.model.SoundCategory
 import com.example.service.SoundMonitoringService
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.example.util.AppLanguage
+import com.example.util.LocaleHelper
 
 class AlertManager(private val context: Context) {
 
     private val notificationManager: NotificationManager =
         context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
+    @Volatile
+    private var currentLanguage: AppLanguage = AppLanguage.ENGLISH
+
     init {
         ensureNotificationChannels()
     }
 
+    fun setLanguage(language: AppLanguage) {
+        if (currentLanguage != language) {
+            currentLanguage = language
+            ensureNotificationChannels()
+        }
+    }
+
+    private fun localizedContext(): Context =
+        LocaleHelper.createLocalizedContext(context, currentLanguage)
+
     fun ensureNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val lctx = localizedContext()
             val monitoringChannel = NotificationChannel(
                 CHANNEL_MONITORING_ID,
-                context.getString(R.string.channel_monitoring_name),
+                lctx.getString(R.string.channel_monitoring_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = context.getString(R.string.channel_monitoring_desc)
+                description = lctx.getString(R.string.channel_monitoring_desc)
                 setShowBadge(false)
             }
 
             val alertsChannel = NotificationChannel(
                 CHANNEL_ALERTS_ID,
-                context.getString(R.string.channel_alerts_name),
+                lctx.getString(R.string.channel_alerts_name),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = context.getString(R.string.channel_alerts_desc)
+                description = lctx.getString(R.string.channel_alerts_desc)
                 enableLights(true)
-                enableVibration(false) // Managed explicitly via VibrationEffect API
+                enableVibration(false)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
 
@@ -60,6 +73,7 @@ class AlertManager(private val context: Context) {
     }
 
     fun buildMonitoringNotification(): Notification {
+        val lctx = localizedContext()
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -82,8 +96,8 @@ class AlertManager(private val context: Context) {
 
         return NotificationCompat.Builder(context, CHANNEL_MONITORING_ID)
             .setSmallIcon(R.drawable.ic_stat_soundaware)
-            .setContentTitle(context.getString(R.string.notification_monitoring_title))
-            .setContentText(context.getString(R.string.notification_monitoring_body))
+            .setContentTitle(lctx.getString(R.string.notification_monitoring_title))
+            .setContentText(lctx.getString(R.string.notification_monitoring_body))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -91,7 +105,7 @@ class AlertManager(private val context: Context) {
             .setContentIntent(openAppPendingIntent)
             .addAction(
                 0,
-                context.getString(R.string.action_stop_listening),
+                lctx.getString(R.string.action_stop_listening),
                 stopPendingIntent
             )
             .build()
@@ -108,7 +122,7 @@ class AlertManager(private val context: Context) {
             vibrateForCategory(category)
         }
         if (notificationsEnabled) {
-            showDetectionNotification(category, confidence, timestampMillis)
+            showDetectionNotification(category, timestampMillis)
         }
     }
 
@@ -154,15 +168,13 @@ class AlertManager(private val context: Context) {
 
     fun showDetectionNotification(
         category: SoundCategory,
-        confidence: Float,
         timestampMillis: Long
     ) {
         if (!canPostNotifications()) return
 
+        val lctx = localizedContext()
         val notificationId = ALERT_NOTIFICATION_BASE_ID + category.ordinal
-        val formattedTime = SimpleDateFormat("h:mm:ss a", Locale.getDefault())
-            .format(Date(timestampMillis))
-        val confidencePercent = (confidence * 100f).toInt().coerceIn(1, 100)
+        val formattedTime = LocaleHelper.formatTimeOnly(timestampMillis, currentLanguage)
 
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -185,13 +197,16 @@ class AlertManager(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val bodyText = "${category.alertMessage}\nRecognized at $formattedTime ($confidencePercent% confidence)"
+        val title = lctx.getString(category.alertTitleRes)
+        val shortMsg = lctx.getString(category.alertMessageRes)
+        val timeLine = lctx.getString(R.string.alert_detected_at, formattedTime)
+        val bigText = lctx.getString(R.string.alert_notification_body, shortMsg, timeLine)
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS_ID)
             .setSmallIcon(R.drawable.ic_stat_soundaware)
-            .setContentTitle(category.alertTitle)
-            .setContentText(category.alertMessage)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(bodyText))
+            .setContentTitle(title)
+            .setContentText(shortMsg)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
             .setPriority(
                 if (category.isHighPriority) {
                     NotificationCompat.PRIORITY_MAX
@@ -212,7 +227,7 @@ class AlertManager(private val context: Context) {
             .setContentIntent(openPendingIntent)
             .addAction(
                 0,
-                context.getString(R.string.action_dismiss),
+                lctx.getString(R.string.action_dismiss),
                 dismissPendingIntent
             )
             .build()
@@ -232,7 +247,7 @@ class AlertManager(private val context: Context) {
             vibrateForCustomSound()
         }
         if (notificationsEnabled) {
-            showCustomSoundNotification(customSoundId, soundName, confidence, timestampMillis)
+            showCustomSoundNotification(customSoundId, soundName, timestampMillis)
         }
     }
 
@@ -258,15 +273,13 @@ class AlertManager(private val context: Context) {
     fun showCustomSoundNotification(
         customSoundId: Long,
         soundName: String,
-        confidence: Float,
         timestampMillis: Long
     ) {
         if (!canPostNotifications()) return
 
+        val lctx = localizedContext()
         val notificationId = CUSTOM_ALERT_NOTIFICATION_BASE_ID + (customSoundId % 1000L).toInt()
-        val formattedTime = SimpleDateFormat("h:mm:ss a", Locale.getDefault())
-            .format(Date(timestampMillis))
-        val confidencePercent = (confidence * 100f).toInt().coerceIn(1, 100)
+        val formattedTime = LocaleHelper.formatTimeOnly(timestampMillis, currentLanguage)
 
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -289,13 +302,13 @@ class AlertManager(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val title = "${soundName.uppercase(Locale.getDefault())} DETECTED"
-        val shortMessage = "Custom sound \"$soundName\" has been recognized."
-        val bodyText = "$shortMessage\nRecognized at $formattedTime ($confidencePercent% similarity)"
+        val shortMessage = lctx.getString(R.string.alert_custom_message, soundName)
+        val timeLine = lctx.getString(R.string.alert_detected_at, formattedTime)
+        val bodyText = lctx.getString(R.string.alert_notification_body, shortMessage, timeLine)
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS_ID)
             .setSmallIcon(R.drawable.ic_stat_soundaware)
-            .setContentTitle(title)
+            .setContentTitle(soundName)
             .setContentText(shortMessage)
             .setStyle(NotificationCompat.BigTextStyle().bigText(bodyText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -306,7 +319,7 @@ class AlertManager(private val context: Context) {
             .setContentIntent(openPendingIntent)
             .addAction(
                 0,
-                context.getString(R.string.action_dismiss),
+                lctx.getString(R.string.action_dismiss),
                 dismissPendingIntent
             )
             .build()

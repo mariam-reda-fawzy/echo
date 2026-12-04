@@ -9,6 +9,10 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -20,12 +24,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,19 +38,27 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -62,11 +72,23 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.data.local.CustomSoundEntity
+import com.example.ui.components.EchoSplashScreen
+import com.example.ui.components.FullSoundAlertDialog
+import com.example.ui.screens.AddCustomSoundScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MySoundsScreen
 import com.example.ui.screens.SettingsScreen
-import com.example.ui.screens.SoundsScreen
+import com.example.ui.theme.SoundAwareTheme
+import com.example.util.AppLanguage
+import com.example.util.EchoLocaleContext
+import com.example.util.LocalEchoLocale
+import com.example.util.LocaleHelper
+import com.example.util.echoString
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private const val ROUTE_ADD_CUSTOM_SOUND = "add_custom_sound"
 
 private enum class TopLevelDestination(
     val route: String,
@@ -82,18 +104,11 @@ private enum class TopLevelDestination(
         unselectedIcon = Icons.Outlined.Home,
         testTag = "nav_home"
     ),
-    SOUNDS(
-        route = "sounds",
-        labelRes = R.string.nav_sounds,
-        selectedIcon = Icons.Rounded.GraphicEq,
-        unselectedIcon = Icons.Outlined.GraphicEq,
-        testTag = "nav_sounds"
-    ),
     MY_SOUNDS(
         route = "my_sounds",
         labelRes = R.string.nav_my_sounds,
-        selectedIcon = Icons.Rounded.RecordVoiceOver,
-        unselectedIcon = Icons.Outlined.RecordVoiceOver,
+        selectedIcon = Icons.Rounded.GraphicEq,
+        unselectedIcon = Icons.Outlined.GraphicEq,
         testTag = "nav_my_sounds"
     ),
     HISTORY(
@@ -124,12 +139,69 @@ fun SoundAwareApp(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    val baseContext = LocalContext.current
+    val language = uiState.preferences.language
+
+    val echoLocaleContext = remember(baseContext, language) {
+        EchoLocaleContext(
+            language = language,
+            localizedContext = LocaleHelper.createLocalizedContext(baseContext, language)
+        )
+    }
+    val layoutDirection = if (language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+
+    SoundAwareTheme(isArabic = language == AppLanguage.ARABIC) {
+        CompositionLocalProvider(
+            LocalEchoLocale provides echoLocaleContext,
+            LocalLayoutDirection provides layoutDirection
+        ) {
+            EchoAppContent(
+                uiState = uiState,
+                viewModel = viewModel,
+                baseContext = baseContext,
+                echoLocaleContext = echoLocaleContext,
+                modifier = modifier
+            )
+        }
+    }
+}
+
+@Composable
+private fun EchoAppContent(
+    uiState: SoundAwareUiState,
+    viewModel: SoundAwareViewModel,
+    baseContext: Context,
+    echoLocaleContext: EchoLocaleContext,
+    modifier: Modifier = Modifier
+) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val navController = rememberNavController()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+
+    var showSplash by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        if (showSplash) {
+            delay(1050L)
+            showSplash = false
+        }
+    }
+
+    var editingCustomSound by remember { mutableStateOf<CustomSoundEntity?>(null) }
+    var showFullAlertDialog by remember { mutableStateOf(false) }
+
+    // Automatically open high-visibility alert dialog on urgent detections if enabled
+    val activeAlert = uiState.monitoring.activeAlert
+    LaunchedEffect(activeAlert?.timestampMillis) {
+        if (activeAlert != null && activeAlert.isHighPriority && uiState.preferences.visualAlertOverlayEnabled) {
+            showFullAlertDialog = true
+        } else if (activeAlert == null) {
+            showFullAlertDialog = false
+        }
+    }
 
     var hasMicPermission by remember {
-        mutableStateOf(checkPermission(context, Manifest.permission.RECORD_AUDIO))
+        mutableStateOf(checkPermission(baseContext, Manifest.permission.RECORD_AUDIO))
     }
     var micPermissionDenied by remember { mutableStateOf(false) }
     var pendingMicAction by remember { mutableStateOf<PendingMicAction?>(null) }
@@ -137,21 +209,20 @@ fun SoundAwareApp(
     var hasNotificationPermission by remember {
         mutableStateOf(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                checkPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                checkPermission(baseContext, Manifest.permission.POST_NOTIFICATIONS)
             } else {
                 true
             }
         )
     }
 
-    // Re-check permissions when returning from Android App Settings
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                hasMicPermission = checkPermission(context, Manifest.permission.RECORD_AUDIO)
+                hasMicPermission = checkPermission(baseContext, Manifest.permission.RECORD_AUDIO)
                 if (hasMicPermission) micPermissionDenied = false
                 hasNotificationPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    checkPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                    checkPermission(baseContext, Manifest.permission.POST_NOTIFICATIONS)
                 } else {
                     true
                 }
@@ -167,7 +238,6 @@ fun SoundAwareApp(
         hasNotificationPermission = granted
     }
 
-    // Zero-permission Storage Access Framework picker for importing custom sound files
     val audioFilePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -207,7 +277,7 @@ fun SoundAwareApp(
     }
 
     val ensureMicPermissionAndRun: (PendingMicAction) -> Unit = { action ->
-        val micGranted = checkPermission(context, Manifest.permission.RECORD_AUDIO)
+        val micGranted = checkPermission(baseContext, Manifest.permission.RECORD_AUDIO)
         hasMicPermission = micGranted
         if (micGranted) {
             when (action) {
@@ -236,13 +306,21 @@ fun SoundAwareApp(
     val openAppSettings: () -> Unit = {
         val intent = Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.fromParts("package", context.packageName, null)
+            Uri.fromParts("package", baseContext.packageName, null)
         )
-        context.startActivity(intent)
+        baseContext.startActivity(intent)
+    }
+
+    val showFeedback: (String) -> Unit = { message ->
+        coroutineScope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message)
+        }
     }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: TopLevelDestination.HOME.route
+    val isTopLevelRoute = TopLevelDestination.entries.any { it.route == currentRoute }
 
     val navigateToDestination: (TopLevelDestination) -> Unit = { destination ->
         navController.navigate(destination.route) {
@@ -254,210 +332,287 @@ fun SoundAwareApp(
         }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val useNavRail = maxWidth >= 600.dp
-
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = MaterialTheme.colorScheme.background,
-            contentWindowInsets = WindowInsets.safeDrawing,
-            bottomBar = {
-                if (!useNavRail) {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 2.dp,
-                        windowInsets = WindowInsets.navigationBars
-                    ) {
-                        TopLevelDestination.entries.forEach { destination ->
-                            val selected = currentRoute == destination.route
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { navigateToDestination(destination) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
-                                        contentDescription = stringResource(destination.labelRes)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(destination.labelRes),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                ),
-                                modifier = Modifier.testTag(destination.testTag)
-                            )
-                        }
-                    }
-                }
+    // Full-focus Alert Dialog when active & expanded or high-priority
+    if (showFullAlertDialog && activeAlert != null) {
+        FullSoundAlertDialog(
+            alert = activeAlert,
+            onDismiss = {
+                showFullAlertDialog = false
+                viewModel.dismissActiveAlert()
             }
-        ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                if (useNavRail) {
-                    NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ) {
-                        TopLevelDestination.entries.forEach { destination ->
-                            val selected = currentRoute == destination.route
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = { navigateToDestination(destination) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
-                                        contentDescription = stringResource(destination.labelRes)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(destination.labelRes),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                ),
-                                modifier = Modifier.testTag(destination.testTag)
-                            )
-                        }
-                    }
-                }
+        )
+    }
 
-                NavHost(
-                    navController = navController,
-                    startDestination = TopLevelDestination.HOME.route,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    composable(TopLevelDestination.HOME.route) {
-                        HomeScreen(
-                            uiState = uiState,
-                            hasMicPermission = hasMicPermission,
-                            micPermissionDeniedPermanently = micPermissionDenied,
-                            onStartListeningClick = {
-                                ensureMicPermissionAndRun(PendingMicAction.StartMonitoring)
-                            },
-                            onStopListeningClick = viewModel::stopListening,
-                            onRequestMicPermission = {
-                                pendingMicAction = PendingMicAction.StartMonitoring
-                                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                            },
-                            onOpenAppSettings = openAppSettings,
-                            onRetryModelSetup = viewModel::retryModelSetup,
-                            onDismissAlert = viewModel::dismissActiveAlert,
-                            onNavigateToSounds = {
-                                navigateToDestination(TopLevelDestination.SOUNDS)
-                            },
-                            onNavigateToHistory = {
-                                navigateToDestination(TopLevelDestination.HISTORY)
-                            }
-                        )
-                    }
+    Box(modifier = modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val useNavRail = maxWidth >= 600.dp
 
-                    composable(TopLevelDestination.SOUNDS.route) {
-                        SoundsScreen(
-                            enabledCategoryIds = uiState.preferences.enabledCategoryIds,
-                            onToggleCategory = viewModel::setCategoryEnabled,
-                            onSetAllCategories = viewModel::setAllCategoriesEnabled
-                        )
-                    }
-
-                    composable(TopLevelDestination.MY_SOUNDS.route) {
-                        MySoundsScreen(
-                            customSounds = uiState.customSounds,
-                            editorState = uiState.editorState,
-                            liveCustomTest = uiState.monitoring.liveCustomTest,
-                            playingCustomSoundId = uiState.playingCustomSoundId,
-                            onStartSampleRecording = {
-                                ensureMicPermissionAndRun(PendingMicAction.StartCustomRecording)
-                            },
-                            onStopSampleRecording = viewModel::stopCustomSampleRecording,
-                            onLaunchAudioImporter = {
-                                audioFilePickerLauncher.launch(arrayOf("audio/*"))
-                            },
-                            onPlayDraftSample = viewModel::playDraftSample,
-                            onSaveCustomSound = { existing, name, path, durationMs, sourceType, sigCsv, vib, notif, threshold, cooldown ->
-                                if (notif && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission) {
-                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                                viewModel.saveCustomSound(
-                                    existing = existing,
-                                    name = name,
-                                    filePath = path,
-                                    durationMs = durationMs,
-                                    sourceType = sourceType,
-                                    signatureCsv = sigCsv,
-                                    vibrationEnabled = vib,
-                                    notificationEnabled = notif,
-                                    confidenceThreshold = threshold,
-                                    cooldownSeconds = cooldown
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                containerColor = MaterialTheme.colorScheme.background,
+                contentWindowInsets = WindowInsets.safeDrawing,
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                bottomBar = {
+                    if (!useNavRail && isTopLevelRoute) {
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 2.dp,
+                            windowInsets = WindowInsets.navigationBars
+                        ) {
+                            TopLevelDestination.entries.forEach { destination ->
+                                val selected = currentRoute == destination.route
+                                val label = echoString(destination.labelRes)
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { navigateToDestination(destination) },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
+                                            contentDescription = label
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
+                                    modifier = Modifier.testTag(destination.testTag)
                                 )
-                            },
-                            onDismissEditor = viewModel::resetEditorAndResumeMonitoring,
-                            onToggleEnabled = viewModel::setCustomSoundEnabled,
-                            onDeleteCustomSound = viewModel::deleteCustomSound,
-                            onPlayCustomSound = viewModel::playCustomSoundSample,
-                            onStartLiveTest = { sound ->
-                                ensureMicPermissionAndRun(PendingMicAction.StartLiveTest(sound))
-                            },
-                            onStopLiveTest = viewModel::stopLiveTestCustomSound,
-                            onTriggerAlertPreview = viewModel::triggerCustomSoundAlertPreview
-                        )
+                            }
+                        }
+                    }
+                }
+            ) { innerPadding ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                ) {
+                    if (useNavRail && isTopLevelRoute) {
+                        NavigationRail(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        ) {
+                            TopLevelDestination.entries.forEach { destination ->
+                                val selected = currentRoute == destination.route
+                                val label = echoString(destination.labelRes)
+                                NavigationRailItem(
+                                    selected = selected,
+                                    onClick = { navigateToDestination(destination) },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
+                                            contentDescription = label
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    colors = NavigationRailItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
+                                    modifier = Modifier.testTag(destination.testTag)
+                                )
+                            }
+                        }
                     }
 
-                    composable(TopLevelDestination.HISTORY.route) {
-                        HistoryScreen(
-                            records = uiState.filteredHistory,
-                            totalCount = uiState.totalHistoryCount,
-                            selectedFilter = uiState.selectedHistoryFilter,
-                            onSelectFilter = viewModel::selectHistoryFilter,
-                            onClearHistory = viewModel::clearHistory
-                        )
-                    }
+                    NavHost(
+                        navController = navController,
+                        startDestination = TopLevelDestination.HOME.route,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        composable(TopLevelDestination.HOME.route) {
+                            HomeScreen(
+                                uiState = uiState,
+                                hasMicPermission = hasMicPermission,
+                                micPermissionDeniedPermanently = micPermissionDenied,
+                                onStartListeningClick = {
+                                    ensureMicPermissionAndRun(PendingMicAction.StartMonitoring)
+                                },
+                                onStopListeningClick = viewModel::stopListening,
+                                onRequestMicPermission = {
+                                    pendingMicAction = PendingMicAction.StartMonitoring
+                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                },
+                                onOpenAppSettings = openAppSettings,
+                                onRetryModelSetup = viewModel::retryModelSetup,
+                                onExpandAlert = { showFullAlertDialog = true },
+                                onDismissAlert = {
+                                    showFullAlertDialog = false
+                                    viewModel.dismissActiveAlert()
+                                },
+                                onNavigateToMySounds = {
+                                    navigateToDestination(TopLevelDestination.MY_SOUNDS)
+                                },
+                                onNavigateToHistory = {
+                                    navigateToDestination(TopLevelDestination.HISTORY)
+                                }
+                            )
+                        }
 
-                    composable(TopLevelDestination.SETTINGS.route) {
-                        SettingsScreen(
-                            preferences = uiState.preferences,
-                            modelState = uiState.monitoring.modelState,
-                            totalHistoryCount = uiState.totalHistoryCount,
-                            hasNotificationPermission = hasNotificationPermission,
-                            onConfidenceThresholdChange = viewModel::setConfidenceThreshold,
-                            onVibrationEnabledChange = viewModel::setVibrationEnabled,
-                            onNotificationsEnabledChange = { enabled ->
-                                viewModel.setNotificationsEnabled(enabled)
-                                if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission) {
-                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        composable(TopLevelDestination.MY_SOUNDS.route) {
+                            MySoundsScreen(
+                                enabledCategoryIds = uiState.preferences.enabledCategoryIds,
+                                customSounds = uiState.customSounds,
+                                liveCustomTest = uiState.monitoring.liveCustomTest,
+                                playingCustomSoundId = uiState.playingCustomSoundId,
+                                onToggleCategory = viewModel::setCategoryEnabled,
+                                onSetAllCategories = viewModel::setAllCategoriesEnabled,
+                                onAddCustomSoundClick = {
+                                    editingCustomSound = null
+                                    navController.navigate(ROUTE_ADD_CUSTOM_SOUND)
+                                },
+                                onEditCustomSoundClick = { sound ->
+                                    editingCustomSound = sound
+                                    navController.navigate(ROUTE_ADD_CUSTOM_SOUND)
+                                },
+                                onToggleCustomEnabled = viewModel::setCustomSoundEnabled,
+                                onDeleteCustomSound = { sound ->
+                                    viewModel.deleteCustomSound(sound)
+                                    showFeedback(
+                                        echoLocaleContext.getString(R.string.feedback_sound_deleted, sound.name)
+                                    )
+                                },
+                                onPlayCustomSound = viewModel::playCustomSoundSample,
+                                onStartLiveTest = { sound ->
+                                    ensureMicPermissionAndRun(PendingMicAction.StartLiveTest(sound))
+                                },
+                                onStopLiveTest = viewModel::stopLiveTestCustomSound,
+                                onTriggerAlertPreview = { sound ->
+                                    viewModel.triggerCustomSoundAlertPreview(sound)
+                                    showFullAlertDialog = true
                                 }
-                            },
-                            onRequestNotificationPermission = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            )
+                        }
+
+                        composable(ROUTE_ADD_CUSTOM_SOUND) {
+                            val target = editingCustomSound
+                            AddCustomSoundScreen(
+                                existingSound = target,
+                                editorState = uiState.editorState,
+                                onStartRecording = {
+                                    ensureMicPermissionAndRun(PendingMicAction.StartCustomRecording)
+                                },
+                                onStopRecording = viewModel::stopCustomSampleRecording,
+                                onImportAudioClick = {
+                                    audioFilePickerLauncher.launch(arrayOf("audio/*"))
+                                },
+                                onPlayDraft = viewModel::playDraftSample,
+                                onSave = { name, path, durationMs, sourceType, sigCsv, vib, notif, threshold, cooldown ->
+                                    if (notif && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission) {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                    viewModel.saveCustomSound(
+                                        existing = target,
+                                        name = name,
+                                        filePath = path,
+                                        durationMs = durationMs,
+                                        sourceType = sourceType,
+                                        signatureCsv = sigCsv,
+                                        vibrationEnabled = vib,
+                                        notificationEnabled = notif,
+                                        confidenceThreshold = threshold,
+                                        cooldownSeconds = cooldown
+                                    )
+                                    editingCustomSound = null
+                                    navController.popBackStack()
+                                    showFeedback(
+                                        echoLocaleContext.getString(R.string.feedback_sound_saved, name.trim())
+                                    )
+                                },
+                                onCancel = { unsavedPath ->
+                                    viewModel.resetEditorAndResumeMonitoring(unsavedPath)
+                                    editingCustomSound = null
+                                    navController.popBackStack()
                                 }
-                            },
-                            onTestVibration = viewModel::testVibration,
-                            onClearHistory = viewModel::clearHistory
-                        )
+                            )
+                        }
+
+                        composable(TopLevelDestination.HISTORY.route) {
+                            HistoryScreen(
+                                records = uiState.filteredHistory,
+                                totalCount = uiState.totalHistoryCount,
+                                selectedFilter = uiState.selectedHistoryFilter,
+                                onSelectFilter = viewModel::selectHistoryFilter,
+                                onClearHistory = {
+                                    viewModel.clearHistory()
+                                    showFeedback(echoLocaleContext.getString(R.string.feedback_history_cleared))
+                                },
+                                onNavigateToHome = {
+                                    navigateToDestination(TopLevelDestination.HOME)
+                                }
+                            )
+                        }
+
+                        composable(TopLevelDestination.SETTINGS.route) {
+                            SettingsScreen(
+                                preferences = uiState.preferences,
+                                totalHistoryCount = uiState.totalHistoryCount,
+                                hasNotificationPermission = hasNotificationPermission,
+                                onLanguageSelected = { newLanguage ->
+                                    if (newLanguage != uiState.preferences.language) {
+                                        viewModel.setLanguage(newLanguage)
+                                        val updatedCtx = LocaleHelper.createLocalizedContext(baseContext, newLanguage)
+                                        showFeedback(updatedCtx.getString(R.string.feedback_language_updated))
+                                    }
+                                },
+                                onNotificationsEnabledChange = { enabled ->
+                                    viewModel.setNotificationsEnabled(enabled)
+                                    if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission) {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                },
+                                onRequestNotificationPermission = {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                },
+                                onVibrationEnabledChange = viewModel::setVibrationEnabled,
+                                onTestVibration = {
+                                    viewModel.testVibration()
+                                    showFeedback(echoLocaleContext.getString(R.string.feedback_vibration_tested))
+                                },
+                                onVisualAlertOverlayChange = viewModel::setVisualAlertOverlayEnabled,
+                                onAlertCooldownChange = viewModel::setAlertCooldownSeconds,
+                                onConfidenceThresholdChange = viewModel::setConfidenceThreshold,
+                                onClearHistory = {
+                                    viewModel.clearHistory()
+                                    showFeedback(echoLocaleContext.getString(R.string.feedback_history_cleared))
+                                }
+                            )
+                        }
                     }
                 }
             }
+        }
+
+        // Minimal, elegant Echo splash overlay on initial app start
+        AnimatedVisibility(
+            visible = showSplash,
+            exit = fadeOut(animationSpec = tween(durationMillis = 360))
+        ) {
+            EchoSplashScreen()
         }
     }
 }

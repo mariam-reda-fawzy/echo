@@ -1,5 +1,6 @@
 package com.example.model
 
+import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.ChildCare
@@ -9,6 +10,7 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.R
 import com.example.ui.theme.ApplianceAlarmColor
 import com.example.ui.theme.BabyCryingColor
 import com.example.ui.theme.DogBarkingColor
@@ -16,23 +18,16 @@ import com.example.ui.theme.DoorbellColor
 import com.example.ui.theme.ShoutingColor
 import com.example.ui.theme.SmokeAlarmColor
 
-enum class YamnetSupportLevel {
-    FULL,
-    PARTIAL
-}
-
 enum class SoundCategory(
     val id: String,
     val displayName: String,
-    val shortDescription: String,
-    val alertTitle: String,
-    val alertMessage: String,
+    @StringRes val nameRes: Int,
+    @StringRes val descriptionRes: Int,
+    @StringRes val alertTitleRes: Int,
+    @StringRes val alertMessageRes: Int,
     val icon: ImageVector,
     val accentColor: Color,
     val isHighPriority: Boolean,
-    val supportLevel: YamnetSupportLevel,
-    val supportSummary: String,
-    val limitationDetails: String,
     val yamnetLabels: Set<String>,
     val vibrationTimings: LongArray,
     val vibrationAmplitudes: IntArray
@@ -40,15 +35,13 @@ enum class SoundCategory(
     DOORBELL(
         id = "doorbell",
         displayName = "Doorbell",
-        shortDescription = "Doorbell chimes, ding-dong rings, and mechanical bells.",
-        alertTitle = "DOORBELL DETECTED",
-        alertMessage = "A doorbell chime has been recognized nearby.",
+        nameRes = R.string.sound_doorbell_name,
+        descriptionRes = R.string.sound_doorbell_desc,
+        alertTitleRes = R.string.sound_doorbell_alert_title,
+        alertMessageRes = R.string.sound_doorbell_alert_msg,
         icon = Icons.Rounded.Doorbell,
         accentColor = DoorbellColor,
         isHighPriority = false,
-        supportLevel = YamnetSupportLevel.FULL,
-        supportSummary = "Direct YAMNet class support",
-        limitationDetails = "YAMNet directly includes 'Doorbell' and 'Ding-dong' AudioSet classes. Smart video doorbells playing custom musical melodies may require custom sound training.",
         yamnetLabels = setOf(
             "Doorbell",
             "Ding-dong",
@@ -63,15 +56,13 @@ enum class SoundCategory(
     SMOKE_ALARM(
         id = "smoke_alarm",
         displayName = "Smoke Alarm",
-        shortDescription = "High-pitched smoke detectors, fire alarms, and safety sirens.",
-        alertTitle = "SMOKE ALARM DETECTED",
-        alertMessage = "A smoke alarm sound has been recognized.",
+        nameRes = R.string.sound_smoke_alarm_name,
+        descriptionRes = R.string.sound_smoke_alarm_desc,
+        alertTitleRes = R.string.sound_smoke_alarm_alert_title,
+        alertMessageRes = R.string.sound_smoke_alarm_alert_msg,
         icon = Icons.Rounded.LocalFireDepartment,
         accentColor = SmokeAlarmColor,
         isHighPriority = true,
-        supportLevel = YamnetSupportLevel.FULL,
-        supportSummary = "Direct YAMNet class support",
-        limitationDetails = "YAMNet includes dedicated 'Smoke detector, smoke alarm' and 'Fire alarm' classes. Always keep certified strobe or bed-shaker fire alarms installed for life safety.",
         yamnetLabels = setOf(
             "Smoke detector, smoke alarm",
             "Fire alarm",
@@ -87,15 +78,13 @@ enum class SoundCategory(
     BABY_CRYING(
         id = "baby_crying",
         displayName = "Baby Crying",
-        shortDescription = "Infant crying, sobbing, and distressed baby vocalizations.",
-        alertTitle = "BABY CRYING DETECTED",
-        alertMessage = "A baby crying sound has been recognized.",
+        nameRes = R.string.sound_baby_crying_name,
+        descriptionRes = R.string.sound_baby_crying_desc,
+        alertTitleRes = R.string.sound_baby_crying_alert_title,
+        alertMessageRes = R.string.sound_baby_crying_alert_msg,
         icon = Icons.Rounded.ChildCare,
         accentColor = BabyCryingColor,
         isHighPriority = true,
-        supportLevel = YamnetSupportLevel.FULL,
-        supportSummary = "Direct YAMNet class support",
-        limitationDetails = "YAMNet includes dedicated 'Baby cry, infant cry' and 'Crying, sobbing' classes trained on AudioSet.",
         yamnetLabels = setOf(
             "Baby cry, infant cry",
             "Crying, sobbing",
@@ -108,16 +97,14 @@ enum class SoundCategory(
 
     CALLING_SHOUTING(
         id = "calling_shouting",
-        displayName = "Someone Calling or Shouting",
-        shortDescription = "Loud shouting, yelling, or screaming to get your attention.",
-        alertTitle = "SHOUTING DETECTED",
-        alertMessage = "Someone shouting or yelling loudly has been recognized.",
+        displayName = "Someone Calling",
+        nameRes = R.string.sound_calling_name,
+        descriptionRes = R.string.sound_calling_desc,
+        alertTitleRes = R.string.sound_calling_alert_title,
+        alertMessageRes = R.string.sound_calling_alert_msg,
         icon = Icons.Rounded.Campaign,
         accentColor = ShoutingColor,
         isHighPriority = true,
-        supportLevel = YamnetSupportLevel.PARTIAL,
-        supportSummary = "Shouting only — custom model needed for names",
-        limitationDetails = "YAMNet reliably detects loud 'Shout', 'Yell', and 'Screaming', but it does NOT understand speech or recognize your name being called at normal volume. Detecting a spoken name requires an additional on-device wake-word or keyword-spotting speech model.",
         yamnetLabels = setOf(
             "Shout",
             "Yell",
@@ -134,15 +121,13 @@ enum class SoundCategory(
     DOG_BARKING(
         id = "dog_barking",
         displayName = "Dog Barking",
-        shortDescription = "Dog barks, yips, growling, and howling nearby.",
-        alertTitle = "DOG BARKING DETECTED",
-        alertMessage = "A dog barking sound has been recognized nearby.",
+        nameRes = R.string.sound_dog_barking_name,
+        descriptionRes = R.string.sound_dog_barking_desc,
+        alertTitleRes = R.string.sound_dog_barking_alert_title,
+        alertMessageRes = R.string.sound_dog_barking_alert_msg,
         icon = Icons.Rounded.Pets,
         accentColor = DogBarkingColor,
         isHighPriority = false,
-        supportLevel = YamnetSupportLevel.FULL,
-        supportSummary = "Direct YAMNet class support",
-        limitationDetails = "YAMNet includes dedicated 'Bark', 'Dog', 'Yip', 'Bow-wow', and 'Howl' AudioSet classes.",
         yamnetLabels = setOf(
             "Bark",
             "Dog",
@@ -158,16 +143,14 @@ enum class SoundCategory(
 
     APPLIANCE_ALARM(
         id = "appliance_alarm",
-        displayName = "Appliance Alarm",
-        shortDescription = "Kitchen timers, microwave beeps, buzzers, and alarm clocks.",
-        alertTitle = "APPLIANCE ALARM DETECTED",
-        alertMessage = "An appliance beep or timer alarm has been recognized.",
+        displayName = "Appliance Beep",
+        nameRes = R.string.sound_appliance_name,
+        descriptionRes = R.string.sound_appliance_desc,
+        alertTitleRes = R.string.sound_appliance_alert_title,
+        alertMessageRes = R.string.sound_appliance_alert_msg,
         icon = Icons.Rounded.Kitchen,
         accentColor = ApplianceAlarmColor,
         isHighPriority = false,
-        supportLevel = YamnetSupportLevel.PARTIAL,
-        supportSummary = "Generic beeps only — custom training recommended",
-        limitationDetails = "YAMNet lacks specific classes for modern appliance melodies (e.g., washing machine jingles or fridge chimes). SoundAware maps generic 'Beep, bleep', 'Buzzer', 'Alarm clock', and 'Microwave oven' classes. Reliable recognition of brand-specific appliance chimes requires custom fine-tuning on recordings of your appliances.",
         yamnetLabels = setOf(
             "Alarm clock",
             "Beep, bleep",
@@ -186,9 +169,6 @@ enum class SoundCategory(
 
         fun fromId(id: String): SoundCategory? = entries.firstOrNull { it.id == id }
 
-        /**
-         * Maps a YAMNet AudioSet label to a matching SoundCategory, restricted to [enabledCategoryIds].
-         */
         fun matchYamnetLabel(
             label: String,
             enabledCategoryIds: Set<String>

@@ -7,7 +7,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.SoundAwareApp
 import com.example.ui.SoundAwareViewModel
-import com.example.ui.theme.SoundAwareTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -17,12 +16,10 @@ class MainActivity : ComponentActivity() {
         val app = application as SoundAwareApplication
 
         setContent {
-            SoundAwareTheme {
-                val viewModel: SoundAwareViewModel = viewModel(
-                    factory = SoundAwareViewModel.Factory(app)
-                )
-                SoundAwareApp(viewModel = viewModel)
-            }
+            val viewModel: SoundAwareViewModel = viewModel(
+                factory = SoundAwareViewModel.Factory(app)
+            )
+            SoundAwareApp(viewModel = viewModel)
         }
     }
 }

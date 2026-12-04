@@ -19,9 +19,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.HistoryToggleOff
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -30,7 +32,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,9 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,7 +54,10 @@ import com.example.model.SoundCategory
 import com.example.ui.HistoryFilter
 import com.example.ui.components.CategoryIconBadge
 import com.example.ui.components.CustomSoundIconBadge
-import com.example.ui.components.formatDateTime
+import com.example.ui.components.SoundTypePill
+import com.example.util.LocalEchoLocale
+import com.example.util.LocaleHelper
+import com.example.util.echoString
 
 @Composable
 fun HistoryScreen(
@@ -64,6 +66,7 @@ fun HistoryScreen(
     selectedFilter: HistoryFilter,
     onSelectFilter: (HistoryFilter) -> Unit,
     onClearHistory: () -> Unit,
+    onNavigateToHome: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
@@ -71,15 +74,16 @@ fun HistoryScreen(
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
+            shape = RoundedCornerShape(24.dp),
             title = {
                 Text(
-                    text = stringResource(R.string.history_clear_dialog_title),
+                    text = echoString(R.string.history_clear_dialog_title),
                     style = MaterialTheme.typography.titleLarge
                 )
             },
             text = {
                 Text(
-                    text = stringResource(R.string.history_clear_dialog_body),
+                    text = echoString(R.string.history_clear_dialog_body),
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -95,12 +99,12 @@ fun HistoryScreen(
                     ),
                     modifier = Modifier.testTag("confirm_clear_history_button")
                 ) {
-                    Text(stringResource(R.string.action_clear))
+                    Text(echoString(R.string.action_clear))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
+                    Text(echoString(R.string.action_cancel))
                 }
             }
         )
@@ -122,14 +126,18 @@ fun HistoryScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = stringResource(R.string.history_screen_title),
+                        text = echoString(R.string.history_screen_title),
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "$totalCount total ${if (totalCount == 1) "detection" else "detections"} saved locally",
+                        text = if (totalCount == 1) {
+                            echoString(R.string.history_count_single)
+                        } else {
+                            echoString(R.string.history_count_plural, totalCount)
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -150,14 +158,14 @@ fun HistoryScreen(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = stringResource(R.string.history_clear_action),
+                            text = echoString(R.string.history_clear_action),
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
                 }
             }
 
-            // Category Filter Chips (All + My Sounds + 6 Predefined)
+            // Clean Filter Chips: All, Built-in, Custom, plus quick built-in categories
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -166,12 +174,27 @@ fun HistoryScreen(
                     FilterChip(
                         selected = selectedFilter is HistoryFilter.All,
                         onClick = { onSelectFilter(HistoryFilter.All) },
-                        label = { Text(stringResource(R.string.history_filter_all)) },
+                        label = { Text(echoString(R.string.history_filter_all)) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primary,
                             selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                         ),
                         modifier = Modifier.testTag("history_filter_all")
+                    )
+                }
+                item(key = "filter_predefined_all") {
+                    val isSelected = selectedFilter is HistoryFilter.PredefinedAll
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = {
+                            onSelectFilter(if (isSelected) HistoryFilter.All else HistoryFilter.PredefinedAll)
+                        },
+                        label = { Text(echoString(R.string.history_filter_predefined)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        modifier = Modifier.testTag("history_filter_predefined")
                     )
                 }
                 item(key = "filter_custom") {
@@ -188,7 +211,7 @@ fun HistoryScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                         },
-                        label = { Text(stringResource(R.string.nav_my_sounds)) },
+                        label = { Text(echoString(R.string.history_filter_custom)) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primary,
                             selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
@@ -216,7 +239,7 @@ fun HistoryScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                         },
-                        label = { Text(category.displayName) },
+                        label = { Text(echoString(category.nameRes)) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primary,
                             selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
@@ -231,14 +254,12 @@ fun HistoryScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 28.dp),
+                        .padding(horizontal = 24.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Card(
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        ),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -249,7 +270,7 @@ fun HistoryScreen(
                                 .fillMaxWidth()
                                 .padding(28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
@@ -266,21 +287,41 @@ fun HistoryScreen(
                                 }
                             }
                             Text(
-                                text = stringResource(R.string.history_empty_title),
+                                text = if (selectedFilter is HistoryFilter.All) {
+                                    echoString(R.string.history_empty_title)
+                                } else {
+                                    echoString(R.string.history_empty_filter_title)
+                                },
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center
                             )
                             Text(
                                 text = if (selectedFilter is HistoryFilter.All) {
-                                    stringResource(R.string.history_empty_body)
+                                    echoString(R.string.history_empty_body)
                                 } else {
-                                    stringResource(R.string.history_empty_filter_body)
+                                    echoString(R.string.history_empty_filter_body)
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
                             )
+                            if (selectedFilter is HistoryFilter.All) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Button(
+                                    onClick = onNavigateToHome,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.testTag("history_empty_go_home")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Home,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(echoString(R.string.history_go_home))
+                                }
+                            }
                         }
                     }
                 }
@@ -309,17 +350,17 @@ fun HistoryScreen(
 
 @Composable
 private fun HistoryRecordCard(record: DetectionRecord) {
+    val echoLocale = LocalEchoLocale.current
     val category = SoundCategory.fromId(record.categoryId)
-    val confidencePercent = (record.confidence * 100f).toInt().coerceIn(1, 100)
+    val isCustom = category == null
+    val displayName = category?.let { echoString(it.nameRes) } ?: record.soundName
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("history_item_${record.id}"),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
@@ -333,7 +374,7 @@ private fun HistoryRecordCard(record: DetectionRecord) {
                 CategoryIconBadge(category = category, size = 48.dp, iconSize = 24.dp)
             } else {
                 CustomSoundIconBadge(
-                    contentDescription = record.soundName,
+                    contentDescription = displayName,
                     size = 48.dp,
                     iconSize = 24.dp
                 )
@@ -341,7 +382,7 @@ private fun HistoryRecordCard(record: DetectionRecord) {
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -349,59 +390,32 @@ private fun HistoryRecordCard(record: DetectionRecord) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = record.soundName,
+                        text = displayName,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Text(
-                            text = "$confidencePercent%",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                        )
-                    }
+                    SoundTypePill(isCustom = isCustom)
                 }
-
-                Text(
-                    text = formatDateTime(record.timestampMillis),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(top = 2.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    LinearProgressIndicator(
-                        progress = { record.confidence.coerceIn(0f, 1f) },
-                        modifier = Modifier
-                            .width(72.dp)
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(999.dp)),
-                        color = category?.accentColor ?: MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    Icon(
+                        imageVector = Icons.Rounded.AccessTime,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = if (category != null) {
-                            "YAMNet: ${record.yamnetLabel}"
-                        } else {
-                            record.yamnetLabel
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = LocaleHelper.formatDateTime(record.timestampMillis, echoLocale.language),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
