@@ -9,7 +9,15 @@
   An Android accessibility application designed to help deaf and hard-of-hearing people stay aware of important environmental sounds through visual notifications and vibration alerts.
 </p>
 
----
+<p align="center">
+  <img
+    src="Echo%20Accessibility%20App%20Showcase.png"
+    alt="Echo Accessibility App Showcase"
+    width="100%"
+  >
+</p>
+
+
 
 ## About Echo
 
