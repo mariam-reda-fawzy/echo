@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
 import com.example.alert.AlertManager
+import com.example.alert.AlertSessionAction
+import com.example.alert.AlertSessionBus
+import com.example.alert.ConfiguredAlertRequest
 import com.example.audio.custom.CustomSoundMatch
 import com.example.audio.custom.CustomSoundMatcher
 import com.example.data.local.CustomSoundEntity
@@ -12,6 +15,8 @@ import com.example.data.repository.CustomSoundRepository
 import com.example.data.repository.DetectionHistoryRepository
 import com.example.data.repository.UserPreferences
 import com.example.data.repository.UserPreferencesRepository
+import com.example.model.AlertPriority
+import com.example.model.SoundAlertConfig
 import com.example.model.SoundCategory
 import com.example.service.SoundMonitoringService
 import kotlinx.coroutines.CoroutineScope
@@ -36,10 +41,12 @@ sealed class ListeningState {
 }
 
 data class ActiveAlert(
+    val soundKey: String,
     val category: SoundCategory?,
     val customSoundName: String?,
     val isCustom: Boolean,
     val isHighPriority: Boolean,
+    val snoozeEnabled: Boolean,
     val confidence: Float,
     val timestampMillis: Long
 )
@@ -57,12 +64,13 @@ data class MonitoringSnapshot(
     val audioLevel: Float = 0f,
     val liveTopPrediction: ClassificationPrediction? = null,
     val activeAlert: ActiveAlert? = null,
-    val liveCustomTest: LiveCustomTestStatus? = null
+    val liveCustomTest: LiveCustomTestStatus? = null,
+    val isFlashlightActive: Boolean = false
 )
 
 /**
  * Coordinates the single shared microphone stream for both built-in sound recognition
- * and custom personal sound matching, avoiding duplicate AudioRecord sessions.
+ * and custom personal sound matching, dispatching per-sound customizable alerts.
  */
 class SoundMonitoringController(
     private val context: Context,
@@ -89,7 +97,11 @@ class SoundMonitoringController(
     @Volatile
     private var wasListeningBeforeExternalRecord: Boolean = false
 
+    @Volatile
+    private var isAppInForeground: Boolean = true
+
     private val lastAlertTimestampByCategory = ConcurrentHashMap<String, Long>()
+    private val snoozedUntilBySoundKey = ConcurrentHashMap<String, Long>()
     private val customSoundMatcher = CustomSoundMatcher()
 
     private val classifierEngine: YamnetAudioClassifierEngine = YamnetAudioClassifierEngine(
@@ -147,6 +159,31 @@ class SoundMonitoringController(
                 _state.update { it.copy(modelState = modelState) }
             }
         }
+        scope.launch {
+            alertManager.isFlashlightActive.collect { active ->
+                _state.update { it.copy(isFlashlightActive = active) }
+            }
+        }
+        scope.launch {
+            AlertSessionBus.actions.collect { action ->
+                when (action) {
+                    is AlertSessionAction.Dismiss -> {
+                        _state.update { it.copy(activeAlert = null) }
+                    }
+                    is AlertSessionAction.Snooze -> {
+                        if (action.soundKey.isNotBlank()) {
+                            snoozedUntilBySoundKey[action.soundKey] =
+                                System.currentTimeMillis() + action.snoozeMillis
+                        }
+                        _state.update { it.copy(activeAlert = null) }
+                    }
+                }
+            }
+        }
+    }
+
+    fun setAppInForeground(inForeground: Boolean) {
+        isAppInForeground = inForeground
     }
 
     fun warmupModel() {
@@ -170,6 +207,7 @@ class SoundMonitoringController(
     fun stopMonitoringWithService() {
         startedEngineSpecificallyForTest = false
         activeTestSoundId = null
+        alertManager.stopAllAlertEffects()
         stopEngineInternal()
         stopServiceIfRunning()
     }
@@ -225,6 +263,22 @@ class SoundMonitoringController(
 
     fun showAlertPreview(alert: ActiveAlert) {
         _state.update { it.copy(activeAlert = alert) }
+    }
+
+    fun snoozeSound(soundKey: String, nowMillis: Long = System.currentTimeMillis()) {
+        if (soundKey.isNotBlank()) {
+            snoozedUntilBySoundKey[soundKey] = nowMillis + SoundAlertConfig.SNOOZE_DURATION_MILLIS
+        }
+        dismissActiveAlert()
+    }
+
+    fun isSoundSnoozed(soundKey: String, nowMillis: Long = System.currentTimeMillis()): Boolean {
+        val until = snoozedUntilBySoundKey[soundKey] ?: return false
+        if (nowMillis >= until) {
+            snoozedUntilBySoundKey.remove(soundKey)
+            return false
+        }
+        return true
     }
 
     internal fun startEngineInternal() {
@@ -285,6 +339,7 @@ class SoundMonitoringController(
     }
 
     fun dismissActiveAlert() {
+        alertManager.stopAllAlertEffects()
         _state.update { it.copy(activeAlert = null) }
     }
 
@@ -318,6 +373,7 @@ class SoundMonitoringController(
             .firstOrNull() ?: return
 
         val (category, prediction) = matched
+        if (isSoundSnoozed(category.id, timestampMillis)) return
 
         val cooldownMs = prefs.alertCooldownSeconds.coerceIn(5, 30) * 1000L
         val lastFired = lastAlertTimestampByCategory[category.id] ?: 0L
@@ -326,14 +382,19 @@ class SoundMonitoringController(
         }
         lastAlertTimestampByCategory[category.id] = timestampMillis
 
+        val soundConfig = prefs.configForCategory(category)
+        val isUrgent = soundConfig.priority == AlertPriority.URGENT || category.isHighPriority
+
         if (prefs.visualAlertOverlayEnabled) {
             _state.update {
                 it.copy(
                     activeAlert = ActiveAlert(
+                        soundKey = category.id,
                         category = category,
                         customSoundName = null,
                         isCustom = false,
-                        isHighPriority = category.isHighPriority,
+                        isHighPriority = isUrgent,
+                        snoozeEnabled = soundConfig.snoozeEnabled,
                         confidence = prediction.score,
                         timestampMillis = timestampMillis
                     )
@@ -341,12 +402,20 @@ class SoundMonitoringController(
             }
         }
 
-        alertManager.triggerAlert(
-            category = category,
-            confidence = prediction.score,
-            timestampMillis = timestampMillis,
-            notificationsEnabled = prefs.notificationsEnabled,
-            vibrationEnabled = prefs.vibrationEnabled
+        alertManager.triggerConfiguredAlert(
+            ConfiguredAlertRequest(
+                soundKey = category.id,
+                category = category,
+                customSoundId = null,
+                soundName = category.displayName,
+                alertMessage = category.displayName,
+                timestampMillis = timestampMillis,
+                confidence = prediction.score,
+                config = soundConfig,
+                preferences = prefs,
+                isAppInForeground = isAppInForeground,
+                isPreview = false
+            )
         )
 
         scope.launch(Dispatchers.IO) {
@@ -398,16 +467,22 @@ class SoundMonitoringController(
 
         val triggered: CustomSoundMatch = evaluation.triggeredMatch ?: return
         val sound = triggered.sound
+        val soundKey = CustomSoundEntity.categoryIdFor(sound.id)
+        if (isSoundSnoozed(soundKey, triggered.timestampMillis)) return
+
         val prefs = latestPreferences
+        val soundConfig = sound.toAlertConfig()
 
         if (prefs.visualAlertOverlayEnabled) {
             _state.update {
                 it.copy(
                     activeAlert = ActiveAlert(
+                        soundKey = soundKey,
                         category = null,
                         customSoundName = sound.name,
                         isCustom = true,
-                        isHighPriority = false,
+                        isHighPriority = soundConfig.priority == AlertPriority.URGENT,
+                        snoozeEnabled = soundConfig.snoozeEnabled,
                         confidence = triggered.similarityScore,
                         timestampMillis = triggered.timestampMillis
                     )
@@ -415,19 +490,26 @@ class SoundMonitoringController(
             }
         }
 
-        alertManager.triggerCustomSoundAlert(
-            customSoundId = sound.id,
-            soundName = sound.name,
-            confidence = triggered.similarityScore,
-            timestampMillis = triggered.timestampMillis,
-            notificationsEnabled = sound.notificationEnabled,
-            vibrationEnabled = sound.vibrationEnabled
+        alertManager.triggerConfiguredAlert(
+            ConfiguredAlertRequest(
+                soundKey = soundKey,
+                category = null,
+                customSoundId = sound.id,
+                soundName = sound.name,
+                alertMessage = sound.name,
+                timestampMillis = triggered.timestampMillis,
+                confidence = triggered.similarityScore,
+                config = soundConfig,
+                preferences = prefs,
+                isAppInForeground = isAppInForeground,
+                isPreview = false
+            )
         )
 
         scope.launch(Dispatchers.IO) {
             historyRepository.recordDetection(
                 DetectionRecord(
-                    categoryId = CustomSoundEntity.categoryIdFor(sound.id),
+                    categoryId = soundKey,
                     soundName = sound.name,
                     yamnetLabel = "Custom",
                     confidence = triggered.similarityScore,

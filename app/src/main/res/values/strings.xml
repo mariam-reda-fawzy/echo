@@ -73,31 +73,37 @@
     <string name="sound_doorbell_desc">Doorbell chimes, rings, and front-door bells.</string>
     <string name="sound_doorbell_alert_title">Doorbell</string>
     <string name="sound_doorbell_alert_msg">Someone may be at your door.</string>
+    <string name="sound_doorbell_detected_banner">Doorbell detected!</string>
 
     <string name="sound_smoke_alarm_name">Smoke Alarm</string>
     <string name="sound_smoke_alarm_desc">Fire alarms, smoke detectors, and emergency sirens.</string>
     <string name="sound_smoke_alarm_alert_title">Smoke Alarm</string>
     <string name="sound_smoke_alarm_alert_msg">A smoke or fire alarm was heard nearby. Please check your surroundings right away.</string>
+    <string name="sound_smoke_alarm_detected_banner">Smoke alarm detected!</string>
 
     <string name="sound_baby_crying_name">Baby Crying</string>
     <string name="sound_baby_crying_desc">A baby crying or calling out nearby.</string>
     <string name="sound_baby_crying_alert_title">Baby Crying</string>
     <string name="sound_baby_crying_alert_msg">A baby crying was heard nearby.</string>
+    <string name="sound_baby_crying_detected_banner">Baby crying detected!</string>
 
     <string name="sound_calling_name">Someone Calling</string>
     <string name="sound_calling_desc">Loud calling, shouting, or someone trying to get your attention.</string>
     <string name="sound_calling_alert_title">Someone Calling</string>
     <string name="sound_calling_alert_msg">Someone is calling out or shouting nearby.</string>
+    <string name="sound_calling_detected_banner">Someone calling detected!</string>
 
     <string name="sound_dog_barking_name">Dog Barking</string>
     <string name="sound_dog_barking_desc">A dog barking or howling nearby.</string>
     <string name="sound_dog_barking_alert_title">Dog Barking</string>
     <string name="sound_dog_barking_alert_msg">A dog barking was heard nearby.</string>
+    <string name="sound_dog_barking_detected_banner">Dog barking detected!</string>
 
     <string name="sound_appliance_name">Appliance Beep</string>
     <string name="sound_appliance_desc">Kitchen timers, microwave beeps, buzzers, and alarms.</string>
     <string name="sound_appliance_alert_title">Appliance Beep</string>
     <string name="sound_appliance_alert_msg">An appliance alarm or timer beep was heard.</string>
+    <string name="sound_appliance_detected_banner">Appliance alarm detected!</string>
 
     <!-- Alerts -->
     <string name="alert_detected_badge">Sound Detected</string>
@@ -265,4 +271,92 @@
     <string name="error_recording_short">That recording was a little too short. Try recording for at least 1 second near the sound.</string>
     <string name="error_recording_quiet">No clear sound was heard. Hold your phone closer to the sound and try again.</string>
     <string name="error_import_failed">This audio file could not be opened. Please try a standard audio clip such as WAV, MP3, or M4A.</string>
+
+    <!-- Customizable Alert System & Alert Experience -->
+    <string name="channel_alerts_urgent_name">Urgent Sound Alarms</string>
+    <string name="channel_alerts_urgent_desc">High-priority full-screen and alarm notifications for critical sounds.</string>
+    <string name="alert_custom_detected_exclamation">%1$s detected!</string>
+    <string name="action_snooze_5m">Snooze (5 min)</string>
+    <string name="action_stop_flash">Stop Flashlight</string>
+    <string name="action_allow">Allow &amp; Enable</string>
+    <string name="action_customize">Customize</string>
+    <string name="action_configure_alert">Alert settings</string>
+    <string name="action_preview_style">Preview Alert</string>
+    <string name="action_save_preferences">Save Alert Style</string>
+    <string name="alert_preview_mode_badge">Alert Preview</string>
+    <string name="flashlight_active_badge">Flashlight blinking</string>
+
+    <string name="alert_style_standard_title">Standard Notification</string>
+    <string name="alert_style_standard_desc">Shows a standard Android notification with the sound name, detection time, Echo logo, and vibration.</string>
+    <string name="alert_style_fullscreen_title">Full-Screen Alert</string>
+    <string name="alert_style_fullscreen_desc">Covers the entire screen like an incoming alarm with very large text, icon, Dismiss, and optional Snooze.</string>
+    <string name="alert_style_flash_title">Flashing Light</string>
+    <string name="alert_style_flash_desc">Blinks your rear camera flashlight repeatedly using a safe, moderate pace and automatic stop timer.</string>
+    <string name="alert_style_combined_title">Combined Alert</string>
+    <string name="alert_style_combined_desc">Combine full-screen visual alert, flashing flashlight, strong vibration, and standard notification.</string>
+
+    <string name="flash_speed_title">Flashing speed</string>
+    <string name="flash_speed_slow">Slow</string>
+    <string name="flash_speed_moderate">Moderate</string>
+    <string name="flash_speed_brisk">Brisk</string>
+    <string name="flash_duration_title">Max flashlight duration</string>
+    <string name="alert_duration_title">Alert duration</string>
+    <string name="alert_duration_until_dismissed">Until dismissed</string>
+    <string name="alert_priority_title">Notification priority</string>
+    <string name="alert_priority_normal">Normal</string>
+    <string name="alert_priority_high">High</string>
+    <string name="alert_priority_urgent">Urgent</string>
+
+    <string name="photosensitive_warning_title">Photosensitive safety notice</string>
+    <string name="photosensitive_warning_body">Echo uses a safe, moderate blinking rate and stops automatically. Flashing lights may still affect people with photosensitive conditions.</string>
+    <string name="flashlight_consent_title">Allow Camera Flashlight Alerts?</string>
+    <string name="flashlight_consent_body">Echo will blink your phone\'s rear flashlight when configured sounds are detected, and stop automatically when dismissed or after your chosen duration. Flashing lights may affect people with photosensitive conditions.</string>
+    <string name="fullscreen_consent_title">Allow Full-Screen Sound Alerts?</string>
+    <string name="fullscreen_consent_body">Echo can display an alarm-style full-screen alert for important sounds, including over the lock screen when Android permits it.</string>
+
+    <string name="status_flash_unavailable">Flashlight unavailable: this device does not have supported camera flash hardware.</string>
+    <string name="status_flash_ready">Camera flash ready</string>
+    <string name="status_flash_needs_consent">User permission required before activating flashlight alerts.</string>
+    <string name="status_fullscreen_blocked_title">Full-screen alerts need system permission</string>
+    <string name="status_fullscreen_blocked_body">Android restricts full-screen lock-screen alerts until allowed in system settings. High-priority notifications will still be shown.</string>
+    <string name="action_allow_fullscreen_system">Allow in Android Settings</string>
+    <string name="status_notifications_ready">Notifications allowed</string>
+    <string name="status_notifications_blocked_title">Notifications blocked</string>
+    <string name="status_fullscreen_ready">Full-screen alerts allowed</string>
+    <string name="action_open_notification_settings">Notification Settings</string>
+    <string name="status_dnd_active_title">Do Not Disturb is active</string>
+    <string name="status_dnd_active_body">Echo respects Android Do Not Disturb settings and will not silently bypass your device silence rules.</string>
+
+    <string name="settings_alert_experience_title">Alert Experience</string>
+    <string name="settings_alert_experience_desc">Choose your default alert style—Standard Notification, Full-Screen Alert, Flashing Light, or Combined—and review device support.</string>
+    <string name="settings_default_style_label">Active style: %1$s</string>
+    <string name="action_customize_your_alerts">Customize Your Alerts</string>
+
+    <string name="customize_alerts_title">Customize Your Alerts</string>
+    <string name="customize_alerts_subtitle">Choose how Echo gets your attention and preview any alert style before saving.</string>
+    <string name="customize_combined_layers_title">Combine these alert methods</string>
+    <string name="combined_layer_fullscreen">Full-screen visual alert</string>
+    <string name="combined_layer_flashlight">Flashing flashlight</string>
+    <string name="combined_layer_vibration">Strong vibration</string>
+    <string name="combined_layer_notification">Standard notification</string>
+    <string name="fullscreen_snooze_toggle_title">Include Snooze button</string>
+    <string name="fullscreen_snooze_toggle_desc">Allow snoozing repeat alerts for 5 minutes directly from the alert.</string>
+    <string name="feedback_alerts_saved">Alert preferences saved.</string>
+    <string name="feedback_sound_alert_saved">Alert settings updated for \"%1$s\".</string>
+    <string name="feedback_preview_sent">Previewing %1$s alert.</string>
+    <string name="feedback_snoozed_5m">\"%1$s\" snoozed for 5 minutes.</string>
+
+    <string name="sound_alert_config_title">%1$s Alert</string>
+    <string name="sound_alert_config_subtitle">Configure the exact alert style, vibration, flashlight, duration, snooze, and priority for this sound.</string>
+    <string name="sound_alert_style_label">Alert style</string>
+    <string name="sound_alert_flash_toggle_title">Flashlight alert</string>
+    <string name="sound_alert_flash_toggle_desc">Blink camera flashlight when this sound is detected.</string>
+    <string name="sound_alert_vibrate_toggle_title">Vibration</string>
+    <string name="sound_alert_vibrate_toggle_desc">Vibrate when this sound is detected.</string>
+    <string name="sound_alert_snooze_toggle_desc">Show a 5-minute Snooze button when alerting.</string>
+
+    <string name="badge_flash_on">Flashlight</string>
+    <string name="badge_fullscreen">Full-Screen</string>
+    <string name="badge_combined">Combined</string>
+    <string name="badge_notification">Notification</string>
 </resources>

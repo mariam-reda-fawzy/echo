@@ -8,11 +8,18 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Required on Android 13+ (API 33+) to show sound detection notifications -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Required on Android 14+ (API 34+) for user-enabled full-screen sound alarms -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- Required to keep audio recognition active via a microphone foreground service -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <!-- Fallback only: used if YAMNet .tflite model needs to be fetched to local cache -->
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Optional rear camera flash hardware for Flashing Light accessibility alerts -->
+    <uses-feature
+        android:name="android.hardware.camera.flash"
+        android:required="false" />
 
     <application
         android:name=".SoundAwareApplication"
@@ -36,6 +43,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".alert.FullScreenAlertActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:theme="@style/Theme.MyApplication"
+            android:turnScreenOn="true" />
 
         <service
             android:name=".service.SoundMonitoringService"

@@ -71,10 +71,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
+import com.example.alert.AlertCapabilities
 import com.example.data.local.CustomSoundEntity
+import com.example.ui.components.EchoLogoMark
 import com.example.ui.components.EchoSplashScreen
 import com.example.ui.components.FullSoundAlertDialog
 import com.example.ui.screens.AddCustomSoundScreen
+import com.example.ui.screens.CustomizeAlertsScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MySoundsScreen
@@ -89,6 +92,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val ROUTE_ADD_CUSTOM_SOUND = "add_custom_sound"
+private const val ROUTE_CUSTOMIZE_ALERTS = "customize_alerts"
 
 private enum class TopLevelDestination(
     val route: String,
@@ -218,14 +222,20 @@ private fun EchoAppContent(
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                hasMicPermission = checkPermission(baseContext, Manifest.permission.RECORD_AUDIO)
-                if (hasMicPermission) micPermissionDenied = false
-                hasNotificationPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    checkPermission(baseContext, Manifest.permission.POST_NOTIFICATIONS)
-                } else {
-                    true
+            when (event) {
+                Lifecycle.Event.ON_START -> viewModel.setAppInForeground(true)
+                Lifecycle.Event.ON_STOP -> viewModel.setAppInForeground(false)
+                Lifecycle.Event.ON_RESUME -> {
+                    hasMicPermission = checkPermission(baseContext, Manifest.permission.RECORD_AUDIO)
+                    if (hasMicPermission) micPermissionDenied = false
+                    hasNotificationPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        checkPermission(baseContext, Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        true
+                    }
+                    viewModel.refreshCapabilities()
                 }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -336,10 +346,16 @@ private fun EchoAppContent(
     if (showFullAlertDialog && activeAlert != null) {
         FullSoundAlertDialog(
             alert = activeAlert,
+            isFlashlightActive = uiState.monitoring.isFlashlightActive,
             onDismiss = {
                 showFullAlertDialog = false
                 viewModel.dismissActiveAlert()
-            }
+            },
+            onSnooze = {
+                showFullAlertDialog = false
+                viewModel.snoozeActiveAlert(activeAlert.soundKey)
+            },
+            onStopFlashlight = viewModel::stopFlashlightPreview
         )
     }
 
@@ -401,7 +417,14 @@ private fun EchoAppContent(
                 ) {
                     if (useNavRail && isTopLevelRoute) {
                         NavigationRail(
-                            containerColor = MaterialTheme.colorScheme.surface
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            header = {
+                                EchoLogoMark(
+                                    size = 40.dp,
+                                    cornerRadius = 12.dp,
+                                    modifier = Modifier.padding(top = 12.dp, bottom = 12.dp)
+                                )
+                            }
                         ) {
                             TopLevelDestination.entries.forEach { destination ->
                                 val selected = currentRoute == destination.route
@@ -462,6 +485,11 @@ private fun EchoAppContent(
                                     showFullAlertDialog = false
                                     viewModel.dismissActiveAlert()
                                 },
+                                onSnoozeAlert = { soundKey ->
+                                    showFullAlertDialog = false
+                                    viewModel.snoozeActiveAlert(soundKey)
+                                },
+                                onStopFlashlight = viewModel::stopFlashlightPreview,
                                 onNavigateToMySounds = {
                                     navigateToDestination(TopLevelDestination.MY_SOUNDS)
                                 },
@@ -474,11 +502,35 @@ private fun EchoAppContent(
                         composable(TopLevelDestination.MY_SOUNDS.route) {
                             MySoundsScreen(
                                 enabledCategoryIds = uiState.preferences.enabledCategoryIds,
+                                categoryAlertConfigs = uiState.preferences.categoryAlertConfigs,
                                 customSounds = uiState.customSounds,
+                                capabilities = uiState.capabilities,
+                                flashlightConsentGranted = uiState.preferences.flashlightConsentGranted,
+                                fullScreenConsentGranted = uiState.preferences.fullScreenConsentGranted,
                                 liveCustomTest = uiState.monitoring.liveCustomTest,
                                 playingCustomSoundId = uiState.playingCustomSoundId,
                                 onToggleCategory = viewModel::setCategoryEnabled,
                                 onSetAllCategories = viewModel::setAllCategoriesEnabled,
+                                onSaveCategoryAlertConfig = { category, config ->
+                                    viewModel.setCategoryAlertConfig(category, config)
+                                    showFeedback(
+                                        echoLocaleContext.getString(R.string.feedback_alerts_saved)
+                                    )
+                                },
+                                onSaveCustomAlertConfig = { sound, config ->
+                                    viewModel.setCustomSoundAlertConfig(sound, config)
+                                    showFeedback(
+                                        echoLocaleContext.getString(R.string.feedback_alerts_saved)
+                                    )
+                                },
+                                onGrantFlashlightConsent = viewModel::grantFlashlightConsent,
+                                onGrantFullScreenConsent = viewModel::grantFullScreenConsent,
+                                onPreviewSoundAlert = { category, customSound, config ->
+                                    viewModel.previewSoundAlert(category, customSound, config)
+                                    if (config.effectiveFullScreen()) {
+                                        showFullAlertDialog = true
+                                    }
+                                },
                                 onAddCustomSoundClick = {
                                     editingCustomSound = null
                                     navController.navigate(ROUTE_ADD_CUSTOM_SOUND)
@@ -568,6 +620,7 @@ private fun EchoAppContent(
                         composable(TopLevelDestination.SETTINGS.route) {
                             SettingsScreen(
                                 preferences = uiState.preferences,
+                                capabilities = uiState.capabilities,
                                 totalHistoryCount = uiState.totalHistoryCount,
                                 hasNotificationPermission = hasNotificationPermission,
                                 onLanguageSelected = { newLanguage ->
@@ -576,6 +629,16 @@ private fun EchoAppContent(
                                         val updatedCtx = LocaleHelper.createLocalizedContext(baseContext, newLanguage)
                                         showFeedback(updatedCtx.getString(R.string.feedback_language_updated))
                                     }
+                                },
+                                onOpenCustomizeAlerts = {
+                                    viewModel.refreshCapabilities()
+                                    navController.navigate(ROUTE_CUSTOMIZE_ALERTS)
+                                },
+                                onOpenFullScreenIntentSettings = {
+                                    AlertCapabilities.openFullScreenIntentSettings(baseContext)
+                                },
+                                onOpenNotificationSettings = {
+                                    AlertCapabilities.openNotificationSettings(baseContext)
                                 },
                                 onNotificationsEnabledChange = { enabled ->
                                     viewModel.setNotificationsEnabled(enabled)
@@ -600,6 +663,53 @@ private fun EchoAppContent(
                                     viewModel.clearHistory()
                                     showFeedback(echoLocaleContext.getString(R.string.feedback_history_cleared))
                                 }
+                            )
+                        }
+
+                        composable(ROUTE_CUSTOMIZE_ALERTS) {
+                            CustomizeAlertsScreen(
+                                preferences = uiState.preferences,
+                                capabilities = uiState.capabilities,
+                                isFlashlightActive = uiState.monitoring.isFlashlightActive,
+                                onGrantFlashlightConsent = viewModel::grantFlashlightConsent,
+                                onGrantFullScreenConsent = viewModel::grantFullScreenConsent,
+                                onPreviewStyle = { style, flashDuration, flashSpeed, fsDuration, snooze, combined, flashConsent, fsConsent ->
+                                    viewModel.previewGlobalAlertStyle(
+                                        style = style,
+                                        flashDurationSeconds = flashDuration,
+                                        flashSpeed = flashSpeed,
+                                        fullScreenDurationSeconds = fsDuration,
+                                        snoozeEnabled = snooze,
+                                        combinedOptions = combined,
+                                        flashlightConsentGranted = flashConsent,
+                                        fullScreenConsentGranted = fsConsent
+                                    )
+                                    if (style == com.example.model.AlertStyle.FULL_SCREEN_ALERT ||
+                                        (style == com.example.model.AlertStyle.COMBINED && combined.fullScreen)
+                                    ) {
+                                        showFullAlertDialog = true
+                                    }
+                                },
+                                onStopFlashlight = viewModel::stopFlashlightPreview,
+                                onSave = { style, flashEnabled, flashConsent, flashDuration, flashSpeed, fsEnabled, fsConsent, fsDuration, snooze, combined ->
+                                    viewModel.saveAlertExperienceSettings(
+                                        defaultAlertStyle = style,
+                                        flashlightAlertEnabled = flashEnabled,
+                                        flashlightConsentGranted = flashConsent,
+                                        flashDurationSeconds = flashDuration,
+                                        flashSpeed = flashSpeed,
+                                        fullScreenAlertEnabled = fsEnabled,
+                                        fullScreenConsentGranted = fsConsent,
+                                        fullScreenDurationSeconds = fsDuration,
+                                        fullScreenSnoozeEnabled = snooze,
+                                        combinedOptions = combined
+                                    )
+                                    navController.popBackStack()
+                                    showFeedback(
+                                        echoLocaleContext.getString(R.string.feedback_alerts_saved)
+                                    )
+                                },
+                                onBack = { navController.popBackStack() }
                             )
                         }
                     }

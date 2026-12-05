@@ -26,13 +26,17 @@ import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Hearing
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PriorityHigh
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -67,8 +71,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.alert.AlertCapabilitiesSnapshot
 import com.example.audio.LiveCustomTestStatus
 import com.example.data.local.CustomSoundEntity
+import com.example.model.AlertStyle
+import com.example.model.SoundAlertConfig
 import com.example.model.SoundCategory
 import com.example.ui.components.CategoryIconBadge
 import com.example.ui.components.CustomSoundIconBadge
@@ -93,11 +100,20 @@ private enum class MySoundsSectionFilter {
 @Composable
 fun MySoundsScreen(
     enabledCategoryIds: Set<String>,
+    categoryAlertConfigs: Map<String, SoundAlertConfig>,
     customSounds: List<CustomSoundEntity>,
+    capabilities: AlertCapabilitiesSnapshot,
+    flashlightConsentGranted: Boolean,
+    fullScreenConsentGranted: Boolean,
     liveCustomTest: LiveCustomTestStatus?,
     playingCustomSoundId: Long?,
     onToggleCategory: (SoundCategory, Boolean) -> Unit,
     onSetAllCategories: (Boolean) -> Unit,
+    onSaveCategoryAlertConfig: (SoundCategory, SoundAlertConfig) -> Unit,
+    onSaveCustomAlertConfig: (CustomSoundEntity, SoundAlertConfig) -> Unit,
+    onGrantFlashlightConsent: (Boolean) -> Unit,
+    onGrantFullScreenConsent: (Boolean) -> Unit,
+    onPreviewSoundAlert: (SoundCategory?, CustomSoundEntity?, SoundAlertConfig) -> Unit,
     onAddCustomSoundClick: () -> Unit,
     onEditCustomSoundClick: (CustomSoundEntity) -> Unit,
     onToggleCustomEnabled: (CustomSoundEntity, Boolean) -> Unit,
@@ -111,6 +127,8 @@ fun MySoundsScreen(
     var selectedFilter by rememberSaveable { mutableStateOf(MySoundsSectionFilter.ALL) }
     var deletingSound by remember { mutableStateOf<CustomSoundEntity?>(null) }
     var testingSound by remember { mutableStateOf<CustomSoundEntity?>(null) }
+    var configuringCategory by remember { mutableStateOf<SoundCategory?>(null) }
+    var configuringCustomSound by remember { mutableStateOf<CustomSoundEntity?>(null) }
 
     val activeBuiltInCount = enabledCategoryIds.size
     val activeCustomCount = customSounds.count { it.isEnabled && it.isReady && File(it.filePath).exists() }
@@ -168,6 +186,43 @@ fun MySoundsScreen(
                 onStopLiveTest()
                 testingSound = null
             }
+        )
+    }
+
+    configuringCategory?.let { category ->
+        val currentConfig = categoryAlertConfigs[category.id] ?: SoundAlertConfig.defaultForCategory(category)
+        SoundAlertConfigDialog(
+            soundName = echoString(category.nameRes),
+            initialConfig = currentConfig,
+            capabilities = capabilities,
+            flashlightConsentGranted = flashlightConsentGranted,
+            fullScreenConsentGranted = fullScreenConsentGranted,
+            onGrantFlashlightConsent = onGrantFlashlightConsent,
+            onGrantFullScreenConsent = onGrantFullScreenConsent,
+            onPreview = { cfg -> onPreviewSoundAlert(category, null, cfg) },
+            onSave = { cfg ->
+                onSaveCategoryAlertConfig(category, cfg)
+                configuringCategory = null
+            },
+            onDismiss = { configuringCategory = null }
+        )
+    }
+
+    configuringCustomSound?.let { customSound ->
+        SoundAlertConfigDialog(
+            soundName = customSound.name,
+            initialConfig = customSound.toAlertConfig(),
+            capabilities = capabilities,
+            flashlightConsentGranted = flashlightConsentGranted,
+            fullScreenConsentGranted = fullScreenConsentGranted,
+            onGrantFlashlightConsent = onGrantFlashlightConsent,
+            onGrantFullScreenConsent = onGrantFullScreenConsent,
+            onPreview = { cfg -> onPreviewSoundAlert(null, customSound, cfg) },
+            onSave = { cfg ->
+                onSaveCustomAlertConfig(customSound, cfg)
+                configuringCustomSound = null
+            },
+            onDismiss = { configuringCustomSound = null }
         )
     }
 
@@ -349,6 +404,7 @@ fun MySoundsScreen(
                             sound = sound,
                             isPlaying = playingCustomSoundId == sound.id,
                             onToggleEnabled = { enabled -> onToggleCustomEnabled(sound, enabled) },
+                            onConfigureAlert = { configuringCustomSound = sound },
                             onPlay = { onPlayCustomSound(sound) },
                             onTest = { testingSound = sound },
                             onEdit = { onEditCustomSoundClick(sound) },
@@ -402,10 +458,14 @@ fun MySoundsScreen(
                     key = { "predefined_${it.id}" }
                 ) { category ->
                     val isEnabled = category.id in enabledCategoryIds
+                    val alertConfig = categoryAlertConfigs[category.id]
+                        ?: SoundAlertConfig.defaultForCategory(category)
                     PredefinedSoundCard(
                         category = category,
+                        alertConfig = alertConfig,
                         enabled = isEnabled,
-                        onToggle = { checked -> onToggleCategory(category, checked) }
+                        onToggle = { checked -> onToggleCategory(category, checked) },
+                        onConfigureAlert = { configuringCategory = category }
                     )
                 }
             }
@@ -417,11 +477,23 @@ fun MySoundsScreen(
     }
 }
 
+private fun iconForAlertStyle(style: AlertStyle): ImageVector {
+    return when (style) {
+        AlertStyle.STANDARD_NOTIFICATION -> Icons.Rounded.NotificationsActive
+        AlertStyle.FULL_SCREEN_ALERT -> Icons.Rounded.Fullscreen
+        AlertStyle.FLASHING_LIGHT -> Icons.Rounded.FlashlightOn
+        AlertStyle.COMBINED -> Icons.Rounded.Layers
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PredefinedSoundCard(
     category: SoundCategory,
+    alertConfig: SoundAlertConfig,
     enabled: Boolean,
-    onToggle: (Boolean) -> Unit
+    onToggle: (Boolean) -> Unit,
+    onConfigureAlert: () -> Unit
 ) {
     Card(
         modifier = Modifier
@@ -439,75 +511,127 @@ private fun PredefinedSoundCard(
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = if (enabled) 1.dp else 0.dp)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(role = Role.Switch, onClick = { onToggle(!enabled) })
                 .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            CategoryIconBadge(category = category, size = 48.dp, iconSize = 24.dp)
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Switch, onClick = { onToggle(!enabled) }),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                CategoryIconBadge(category = category, size = 48.dp, iconSize = 24.dp)
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        text = echoString(category.nameRes),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (category.isHighPriority) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = AlertRedContainer
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = echoString(category.nameRes),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (category.isHighPriority) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = AlertRedContainer
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PriorityHigh,
-                                    contentDescription = null,
-                                    tint = AlertRed,
-                                    modifier = Modifier.size(11.dp)
-                                )
-                                Text(
-                                    text = echoString(R.string.badge_urgent),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = AlertRed,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PriorityHigh,
+                                        contentDescription = null,
+                                        tint = AlertRed,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                    Text(
+                                        text = echoString(R.string.badge_urgent),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = AlertRed,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     }
+                    Text(
+                        text = echoString(category.descriptionRes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                Text(
-                    text = echoString(category.descriptionRes),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = onToggle,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary
+                    ),
+                    modifier = Modifier.testTag("sound_switch_${category.id}")
                 )
             }
 
-            Switch(
-                checked = enabled,
-                onCheckedChange = onToggle,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                    checkedTrackColor = MaterialTheme.colorScheme.primary
-                ),
-                modifier = Modifier.testTag("sound_switch_${category.id}")
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FlowRow(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SoundMetaPill(
+                        icon = iconForAlertStyle(alertConfig.alertStyle),
+                        label = echoString(alertConfig.alertStyle.titleRes)
+                    )
+                    if (alertConfig.effectiveFlashlight()) {
+                        SoundMetaPill(
+                            icon = Icons.Rounded.FlashlightOn,
+                            label = echoString(R.string.sound_alert_flash_toggle_title)
+                        )
+                    }
+                    if (alertConfig.vibrationEnabled) {
+                        SoundMetaPill(
+                            icon = Icons.Rounded.Vibration,
+                            label = echoString(R.string.custom_vibrate_on)
+                        )
+                    }
+                }
+
+                TextButton(
+                    onClick = onConfigureAlert,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.testTag("configure_sound_alert_${category.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = echoString(R.string.action_configure_alert),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
         }
     }
 }
@@ -518,11 +642,13 @@ private fun CustomSoundCard(
     sound: CustomSoundEntity,
     isPlaying: Boolean,
     onToggleEnabled: (Boolean) -> Unit,
+    onConfigureAlert: () -> Unit,
     onPlay: () -> Unit,
     onTest: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val alertConfig = remember(sound) { sound.toAlertConfig() }
     val echoLocale = LocalEchoLocale.current
     val fileExists = remember(sound.filePath) { File(sound.filePath).exists() }
     val readyForDetection = sound.isReady && fileExists && sound.featureSignatureCsv.isNotBlank()
@@ -646,6 +772,16 @@ private fun CustomSoundCard(
                     }
                 )
                 SoundMetaPill(
+                    icon = iconForAlertStyle(alertConfig.alertStyle),
+                    label = echoString(alertConfig.alertStyle.titleRes)
+                )
+                if (alertConfig.effectiveFlashlight()) {
+                    SoundMetaPill(
+                        icon = Icons.Rounded.FlashlightOn,
+                        label = echoString(R.string.sound_alert_flash_toggle_title)
+                    )
+                }
+                SoundMetaPill(
                     icon = if (sound.notificationEnabled) {
                         Icons.Rounded.NotificationsActive
                     } else {
@@ -720,8 +856,25 @@ private fun CustomSoundCard(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     TextButton(
+                        onClick = onConfigureAlert,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                        modifier = Modifier.testTag("configure_sound_alert_${sound.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = echoString(R.string.action_configure_alert),
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = echoString(R.string.action_configure_alert),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+
+                    TextButton(
                         onClick = onEdit,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         modifier = Modifier.testTag("edit_custom_sound_${sound.id}")
                     ) {
                         Icon(
@@ -729,7 +882,7 @@ private fun CustomSoundCard(
                             contentDescription = echoString(R.string.action_edit),
                             modifier = Modifier.size(17.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = echoString(R.string.action_edit),
                             style = MaterialTheme.typography.labelMedium
@@ -741,7 +894,7 @@ private fun CustomSoundCard(
                         colors = ButtonDefaults.textButtonColors(
                             contentColor = MaterialTheme.colorScheme.error
                         ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         modifier = Modifier.testTag("delete_custom_sound_${sound.id}")
                     ) {
                         Icon(

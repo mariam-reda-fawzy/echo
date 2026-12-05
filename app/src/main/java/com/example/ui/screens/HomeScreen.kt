@@ -95,7 +95,9 @@ fun HomeScreen(
     onDismissAlert: () -> Unit,
     onNavigateToMySounds: () -> Unit,
     onNavigateToHistory: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSnoozeAlert: (String) -> Unit = {},
+    onStopFlashlight: () -> Unit = {}
 ) {
     val monitoring = uiState.monitoring
     val isListening = monitoring.listeningState is ListeningState.Listening
@@ -136,7 +138,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    EchoLogoMark(size = 46.dp, cornerRadius = 14.dp)
+                    EchoLogoMark(size = 48.dp, cornerRadius = 14.dp)
                     Column {
                         Text(
                             text = echoString(R.string.app_name),
@@ -169,8 +171,11 @@ fun HomeScreen(
             // 2. Active Visual Alert Banner (if any sound was detected)
             ActiveAlertBanner(
                 alert = monitoring.activeAlert,
+                isFlashlightActive = monitoring.isFlashlightActive,
                 onExpand = onExpandAlert,
-                onDismiss = onDismissAlert
+                onDismiss = onDismissAlert,
+                onSnooze = { monitoring.activeAlert?.let { onSnoozeAlert(it.soundKey) } },
+                onStopFlashlight = onStopFlashlight
             )
 
             // 3. Setup / Error Feedback Card if needed

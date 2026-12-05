@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,8 +21,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
@@ -60,17 +65,27 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
+import com.example.alert.AlertCapabilitiesSnapshot
 import com.example.data.repository.UserPreferences
 import com.example.ui.components.EchoLogoMark
+import com.example.ui.theme.ActiveTeal
+import com.example.ui.theme.ActiveTealContainer
+import com.example.ui.theme.WarningAmber
+import com.example.ui.theme.WarningAmberContainer
 import com.example.util.AppLanguage
 import com.example.util.echoString
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     preferences: UserPreferences,
+    capabilities: AlertCapabilitiesSnapshot,
     totalHistoryCount: Int,
     hasNotificationPermission: Boolean,
     onLanguageSelected: (AppLanguage) -> Unit,
+    onOpenCustomizeAlerts: () -> Unit,
+    onOpenFullScreenIntentSettings: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
     onNotificationsEnabledChange: (Boolean) -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onVibrationEnabledChange: (Boolean) -> Unit,
@@ -196,6 +211,144 @@ fun SettingsScreen(
                         modifier = Modifier
                             .weight(1f)
                             .testTag("language_option_arabic")
+                    )
+                }
+            }
+
+            // 1B. Alert Experience Section
+            SettingsSectionCard(
+                title = echoString(R.string.settings_alert_experience_title),
+                icon = Icons.Rounded.Fullscreen,
+                modifier = Modifier.testTag("settings_alert_experience_card")
+            ) {
+                Text(
+                    text = echoString(R.string.settings_alert_experience_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = echoString(
+                                R.string.settings_default_style_label,
+                                echoString(preferences.defaultAlertStyle.titleRes)
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = echoString(preferences.defaultAlertStyle.descriptionRes),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CapabilityStatusChip(
+                        icon = Icons.Rounded.NotificationsActive,
+                        label = if (capabilities.canPostNotifications) {
+                            echoString(R.string.status_notifications_ready)
+                        } else {
+                            echoString(R.string.status_notifications_blocked_title)
+                        },
+                        isReady = capabilities.canPostNotifications
+                    )
+                    CapabilityStatusChip(
+                        icon = Icons.Rounded.Fullscreen,
+                        label = if (capabilities.canUseFullScreenIntent) {
+                            echoString(R.string.status_fullscreen_ready)
+                        } else {
+                            echoString(R.string.status_fullscreen_blocked_title)
+                        },
+                        isReady = capabilities.canUseFullScreenIntent
+                    )
+                    CapabilityStatusChip(
+                        icon = Icons.Rounded.FlashlightOn,
+                        label = if (capabilities.hasFlashlightHardware) {
+                            echoString(R.string.status_flash_ready)
+                        } else {
+                            echoString(R.string.status_flash_unavailable)
+                        },
+                        isReady = capabilities.hasFlashlightHardware
+                    )
+                }
+
+                if (!capabilities.canPostNotifications) {
+                    OutlinedButton(
+                        onClick = onOpenNotificationSettings,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text(echoString(R.string.action_open_notification_settings))
+                    }
+                }
+
+                if (!capabilities.canUseFullScreenIntent) {
+                    OutlinedButton(
+                        onClick = onOpenFullScreenIntentSettings,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text(echoString(R.string.action_allow_fullscreen_system))
+                    }
+                }
+
+                if (capabilities.isDoNotDisturbActive) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = WarningAmberContainer,
+                        border = BorderStroke(1.dp, WarningAmber.copy(alpha = 0.30f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = echoString(R.string.status_dnd_active_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = WarningAmber,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = echoString(R.string.status_dnd_active_body),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = onOpenCustomizeAlerts,
+                    shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(vertical = 14.dp, horizontal = 16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("open_customize_alerts_button")
+                ) {
+                    Text(
+                        text = echoString(R.string.action_customize_your_alerts),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -444,7 +597,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    EchoLogoMark(size = 54.dp, cornerRadius = 16.dp)
+                    EchoLogoMark(size = 60.dp, cornerRadius = 16.dp)
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = echoString(R.string.app_name),
@@ -648,13 +801,45 @@ private fun SettingsSwitchRow(
 }
 
 @Composable
+private fun CapabilityStatusChip(
+    icon: ImageVector,
+    label: String,
+    isReady: Boolean
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = if (isReady) ActiveTealContainer else WarningAmberContainer
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (isReady) ActiveTeal else WarningAmber,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isReady) ActiveTeal else WarningAmber,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+@Composable
 private fun SettingsSectionCard(
     title: String,
     icon: ImageVector,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)

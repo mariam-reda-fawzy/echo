@@ -5,7 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.SoundAwareApplication
+import com.example.alert.AlertCapabilitiesSnapshot
 import com.example.alert.AlertManager
+import com.example.alert.ConfiguredAlertRequest
 import com.example.audio.ActiveAlert
 import com.example.audio.MonitoringSnapshot
 import com.example.audio.SoundMonitoringController
@@ -20,6 +22,11 @@ import com.example.data.repository.CustomSoundRepository
 import com.example.data.repository.DetectionHistoryRepository
 import com.example.data.repository.UserPreferences
 import com.example.data.repository.UserPreferencesRepository
+import com.example.model.AlertPriority
+import com.example.model.AlertStyle
+import com.example.model.CombinedAlertOptions
+import com.example.model.FlashSpeed
+import com.example.model.SoundAlertConfig
 import com.example.model.SoundCategory
 import com.example.util.AppLanguage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -58,6 +65,7 @@ data class CustomSampleEditorState(
 data class SoundAwareUiState(
     val monitoring: MonitoringSnapshot = MonitoringSnapshot(),
     val preferences: UserPreferences = UserPreferences(),
+    val capabilities: AlertCapabilitiesSnapshot = AlertCapabilitiesSnapshot(),
     val latestDetection: DetectionRecord? = null,
     val recentDetections: List<DetectionRecord> = emptyList(),
     val filteredHistory: List<DetectionRecord> = emptyList(),
@@ -86,6 +94,7 @@ class SoundAwareViewModel(
     private val _importedDraft = MutableStateFlow<ImportedSampleDraft?>(null)
     private val _isPlayingPreview = MutableStateFlow(false)
     private val _playingCustomSoundId = MutableStateFlow<Long?>(null)
+    private val _capabilities = MutableStateFlow(alertManager.getCapabilities())
 
     private val filteredHistoryFlow = _selectedHistoryFilter.flatMapLatest { filter ->
         when (filter) {
@@ -121,6 +130,7 @@ class SoundAwareViewModel(
     val uiState: StateFlow<SoundAwareUiState> = combine(
         monitoringController.state,
         preferencesRepository.userPreferencesFlow,
+        _capabilities,
         historyRepository.latestDetection,
         recentDetectionsFlow,
         filteredHistoryFlow,
@@ -134,20 +144,29 @@ class SoundAwareViewModel(
         SoundAwareUiState(
             monitoring = values[0] as MonitoringSnapshot,
             preferences = values[1] as UserPreferences,
-            latestDetection = values[2] as DetectionRecord?,
-            recentDetections = values[3] as List<DetectionRecord>,
-            filteredHistory = values[4] as List<DetectionRecord>,
-            selectedHistoryFilter = values[5] as HistoryFilter,
-            totalHistoryCount = values[6] as Int,
-            customSounds = values[7] as List<CustomSoundEntity>,
-            editorState = values[8] as CustomSampleEditorState,
-            playingCustomSoundId = values[9] as Long?
+            capabilities = values[2] as AlertCapabilitiesSnapshot,
+            latestDetection = values[3] as DetectionRecord?,
+            recentDetections = values[4] as List<DetectionRecord>,
+            filteredHistory = values[5] as List<DetectionRecord>,
+            selectedHistoryFilter = values[6] as HistoryFilter,
+            totalHistoryCount = values[7] as Int,
+            customSounds = values[8] as List<CustomSoundEntity>,
+            editorState = values[9] as CustomSampleEditorState,
+            playingCustomSoundId = values[10] as Long?
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = SoundAwareUiState()
+        initialValue = SoundAwareUiState(capabilities = _capabilities.value)
     )
+
+    fun refreshCapabilities() {
+        _capabilities.value = alertManager.getCapabilities()
+    }
+
+    fun setAppInForeground(inForeground: Boolean) {
+        monitoringController.setAppInForeground(inForeground)
+    }
 
     // --- Monitoring & Predefined Sounds ---
 
@@ -165,6 +184,14 @@ class SoundAwareViewModel(
 
     fun dismissActiveAlert() {
         monitoringController.dismissActiveAlert()
+    }
+
+    fun snoozeActiveAlert(soundKey: String) {
+        monitoringController.snoozeSound(soundKey)
+    }
+
+    fun stopFlashlightPreview() {
+        alertManager.stopFlashlight()
     }
 
     fun setCategoryEnabled(category: SoundCategory, enabled: Boolean) {
@@ -230,6 +257,213 @@ class SoundAwareViewModel(
         alertManager.testVibration()
     }
 
+    // --- Customizable Alert Experience ---
+
+    fun grantFlashlightConsent(enabled: Boolean = true) {
+        viewModelScope.launch {
+            preferencesRepository.grantFlashlightConsent(enabled)
+        }
+    }
+
+    fun grantFullScreenConsent(enabled: Boolean = true) {
+        viewModelScope.launch {
+            preferencesRepository.grantFullScreenConsent(enabled)
+        }
+    }
+
+    fun saveAlertExperienceSettings(
+        defaultAlertStyle: AlertStyle,
+        flashlightAlertEnabled: Boolean,
+        flashlightConsentGranted: Boolean,
+        flashDurationSeconds: Int,
+        flashSpeed: FlashSpeed,
+        fullScreenAlertEnabled: Boolean,
+        fullScreenConsentGranted: Boolean,
+        fullScreenDurationSeconds: Int,
+        fullScreenSnoozeEnabled: Boolean,
+        combinedOptions: CombinedAlertOptions
+    ) {
+        viewModelScope.launch {
+            preferencesRepository.saveAlertExperienceSettings(
+                defaultAlertStyle = defaultAlertStyle,
+                flashlightAlertEnabled = flashlightAlertEnabled,
+                flashlightConsentGranted = flashlightConsentGranted,
+                flashDurationSeconds = flashDurationSeconds,
+                flashSpeed = flashSpeed,
+                fullScreenAlertEnabled = fullScreenAlertEnabled,
+                fullScreenConsentGranted = fullScreenConsentGranted,
+                fullScreenDurationSeconds = fullScreenDurationSeconds,
+                fullScreenSnoozeEnabled = fullScreenSnoozeEnabled,
+                combinedOptions = combinedOptions
+            )
+            refreshCapabilities()
+        }
+    }
+
+    fun setCategoryAlertConfig(category: SoundCategory, config: SoundAlertConfig) {
+        viewModelScope.launch {
+            preferencesRepository.setCategoryAlertConfig(category.id, config)
+        }
+    }
+
+    fun setCustomSoundAlertConfig(sound: CustomSoundEntity, config: SoundAlertConfig) {
+        viewModelScope.launch {
+            customSoundRepository.update(
+                sound.copy(
+                    alertStyle = config.alertStyle.name,
+                    vibrationEnabled = config.vibrationEnabled,
+                    flashlightEnabled = config.flashlightEnabled,
+                    notificationEnabled = config.notificationEnabled,
+                    fullScreenEnabled = config.fullScreenEnabled,
+                    alertDurationSeconds = config.alertDurationSeconds,
+                    snoozeEnabled = config.snoozeEnabled,
+                    alertPriority = config.priority.name
+                )
+            )
+        }
+    }
+
+    fun previewGlobalAlertStyle(
+        style: AlertStyle,
+        flashDurationSeconds: Int,
+        flashSpeed: FlashSpeed,
+        fullScreenDurationSeconds: Int,
+        snoozeEnabled: Boolean,
+        combinedOptions: CombinedAlertOptions,
+        flashlightConsentGranted: Boolean,
+        fullScreenConsentGranted: Boolean
+    ) {
+        val now = System.currentTimeMillis()
+        val currentPrefs = uiState.value.preferences
+        val previewCategory = SoundCategory.DOORBELL
+
+        val previewConfig = SoundAlertConfig(
+            alertStyle = style,
+            vibrationEnabled = when (style) {
+                AlertStyle.COMBINED -> combinedOptions.vibration
+                AlertStyle.FLASHING_LIGHT -> false
+                else -> currentPrefs.vibrationEnabled
+            },
+            flashlightEnabled = when (style) {
+                AlertStyle.FLASHING_LIGHT -> true
+                AlertStyle.COMBINED -> combinedOptions.flashlight
+                else -> false
+            },
+            notificationEnabled = when (style) {
+                AlertStyle.STANDARD_NOTIFICATION -> true
+                AlertStyle.COMBINED -> combinedOptions.standardNotification
+                AlertStyle.FULL_SCREEN_ALERT -> true
+                AlertStyle.FLASHING_LIGHT -> true
+            },
+            fullScreenEnabled = when (style) {
+                AlertStyle.FULL_SCREEN_ALERT -> true
+                AlertStyle.COMBINED -> combinedOptions.fullScreen
+                else -> false
+            },
+            alertDurationSeconds = if (style == AlertStyle.FLASHING_LIGHT) {
+                flashDurationSeconds
+            } else {
+                fullScreenDurationSeconds
+            },
+            snoozeEnabled = snoozeEnabled,
+            priority = if (style == AlertStyle.FULL_SCREEN_ALERT || (style == AlertStyle.COMBINED && combinedOptions.fullScreen)) {
+                AlertPriority.URGENT
+            } else {
+                AlertPriority.HIGH
+            }
+        )
+
+        val previewPrefs = currentPrefs.copy(
+            flashlightAlertEnabled = previewConfig.effectiveFlashlight() && flashlightConsentGranted,
+            flashlightConsentGranted = flashlightConsentGranted,
+            flashDurationSeconds = flashDurationSeconds,
+            flashSpeed = flashSpeed,
+            fullScreenAlertEnabled = previewConfig.effectiveFullScreen() && fullScreenConsentGranted,
+            fullScreenConsentGranted = fullScreenConsentGranted,
+            fullScreenDurationSeconds = fullScreenDurationSeconds,
+            fullScreenSnoozeEnabled = snoozeEnabled,
+            combinedOptions = combinedOptions,
+            notificationsEnabled = true,
+            vibrationEnabled = if (style == AlertStyle.COMBINED && combinedOptions.vibration) true else currentPrefs.vibrationEnabled
+        )
+
+        monitoringController.showAlertPreview(
+            ActiveAlert(
+                soundKey = previewCategory.id,
+                category = previewCategory,
+                customSoundName = null,
+                isCustom = false,
+                isHighPriority = previewConfig.priority == AlertPriority.URGENT,
+                snoozeEnabled = previewConfig.snoozeEnabled,
+                confidence = 0.95f,
+                timestampMillis = now
+            )
+        )
+
+        alertManager.triggerConfiguredAlert(
+            ConfiguredAlertRequest(
+                soundKey = previewCategory.id,
+                category = previewCategory,
+                customSoundId = null,
+                soundName = previewCategory.displayName,
+                alertMessage = previewCategory.displayName,
+                timestampMillis = now,
+                confidence = 0.95f,
+                config = previewConfig,
+                preferences = previewPrefs,
+                isAppInForeground = true,
+                isPreview = true
+            )
+        )
+    }
+
+    fun previewSoundAlert(
+        category: SoundCategory?,
+        customSound: CustomSoundEntity?,
+        config: SoundAlertConfig
+    ) {
+        val now = System.currentTimeMillis()
+        val prefs = uiState.value.preferences
+        val soundKey = category?.id ?: CustomSoundEntity.categoryIdFor(customSound?.id ?: 0L)
+        val soundName = category?.displayName ?: customSound?.name.orEmpty()
+
+        val previewPrefs = prefs.copy(
+            notificationsEnabled = if (config.effectiveStandardNotification()) true else prefs.notificationsEnabled,
+            vibrationEnabled = if (config.vibrationEnabled) true else prefs.vibrationEnabled,
+            flashlightAlertEnabled = config.effectiveFlashlight() && prefs.flashlightConsentGranted,
+            fullScreenAlertEnabled = config.effectiveFullScreen() && prefs.fullScreenConsentGranted
+        )
+
+        monitoringController.showAlertPreview(
+            ActiveAlert(
+                soundKey = soundKey,
+                category = category,
+                customSoundName = customSound?.name,
+                isCustom = category == null,
+                isHighPriority = config.priority == AlertPriority.URGENT,
+                snoozeEnabled = config.snoozeEnabled,
+                confidence = 0.96f,
+                timestampMillis = now
+            )
+        )
+
+        alertManager.triggerConfiguredAlert(
+            ConfiguredAlertRequest(
+                soundKey = soundKey,
+                category = category,
+                customSoundId = customSound?.id,
+                soundName = soundName,
+                alertMessage = soundName,
+                timestampMillis = now,
+                confidence = 0.96f,
+                config = config,
+                preferences = previewPrefs,
+                isAppInForeground = true,
+                isPreview = true
+            )
+        )
+    }
+
     // --- Custom Sound Recognition ---
 
     fun startCustomSampleRecording() {
@@ -277,11 +511,23 @@ class SoundAwareViewModel(
         vibrationEnabled: Boolean,
         notificationEnabled: Boolean,
         confidenceThreshold: Float,
-        cooldownSeconds: Int
+        cooldownSeconds: Int,
+        alertConfig: SoundAlertConfig? = null
     ) {
         viewModelScope.launch {
             val cleanName = name.trim()
             if (cleanName.isBlank() || filePath.isBlank() || signatureCsv.isBlank()) return@launch
+
+            val baseConfig = alertConfig ?: existing?.toAlertConfig() ?: SoundAlertConfig(
+                alertStyle = uiState.value.preferences.defaultAlertStyle,
+                vibrationEnabled = vibrationEnabled,
+                flashlightEnabled = uiState.value.preferences.flashlightAlertEnabled,
+                notificationEnabled = notificationEnabled,
+                fullScreenEnabled = uiState.value.preferences.fullScreenAlertEnabled,
+                alertDurationSeconds = uiState.value.preferences.fullScreenDurationSeconds,
+                snoozeEnabled = uiState.value.preferences.fullScreenSnoozeEnabled,
+                priority = AlertPriority.HIGH
+            )
 
             if (existing == null) {
                 customSoundRepository.insert(
@@ -293,6 +539,12 @@ class SoundAwareViewModel(
                         isEnabled = true,
                         vibrationEnabled = vibrationEnabled,
                         notificationEnabled = notificationEnabled,
+                        alertStyle = baseConfig.alertStyle.name,
+                        flashlightEnabled = baseConfig.flashlightEnabled,
+                        fullScreenEnabled = baseConfig.fullScreenEnabled,
+                        alertDurationSeconds = baseConfig.alertDurationSeconds,
+                        snoozeEnabled = baseConfig.snoozeEnabled,
+                        alertPriority = baseConfig.priority.name,
                         confidenceThreshold = confidenceThreshold.coerceIn(
                             CustomSoundEntity.MIN_THRESHOLD,
                             CustomSoundEntity.MAX_THRESHOLD
@@ -315,6 +567,12 @@ class SoundAwareViewModel(
                         sourceType = sourceType,
                         vibrationEnabled = vibrationEnabled,
                         notificationEnabled = notificationEnabled,
+                        alertStyle = baseConfig.alertStyle.name,
+                        flashlightEnabled = baseConfig.flashlightEnabled,
+                        fullScreenEnabled = baseConfig.fullScreenEnabled,
+                        alertDurationSeconds = baseConfig.alertDurationSeconds,
+                        snoozeEnabled = baseConfig.snoozeEnabled,
+                        alertPriority = baseConfig.priority.name,
                         confidenceThreshold = confidenceThreshold.coerceIn(
                             CustomSoundEntity.MIN_THRESHOLD,
                             CustomSoundEntity.MAX_THRESHOLD
@@ -396,24 +654,10 @@ class SoundAwareViewModel(
     }
 
     fun triggerCustomSoundAlertPreview(sound: CustomSoundEntity) {
-        val now = System.currentTimeMillis()
-        monitoringController.showAlertPreview(
-            ActiveAlert(
-                category = null,
-                customSoundName = sound.name,
-                isCustom = true,
-                isHighPriority = false,
-                confidence = sound.confidenceThreshold,
-                timestampMillis = now
-            )
-        )
-        alertManager.triggerCustomSoundAlert(
-            customSoundId = sound.id,
-            soundName = sound.name,
-            confidence = sound.confidenceThreshold,
-            timestampMillis = now,
-            notificationsEnabled = sound.notificationEnabled,
-            vibrationEnabled = sound.vibrationEnabled
+        previewSoundAlert(
+            category = null,
+            customSound = sound,
+            config = sound.toAlertConfig()
         )
     }
 

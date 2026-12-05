@@ -73,31 +73,37 @@
     <string name="sound_doorbell_desc">رنّات وأجراس الباب الأمامي.</string>
     <string name="sound_doorbell_alert_title">جرس الباب</string>
     <string name="sound_doorbell_alert_msg">قد يكون هناك شخص عند الباب.</string>
+    <string name="sound_doorbell_detected_banner">تم اكتشاف جرس الباب!</string>
 
     <string name="sound_smoke_alarm_name">إنذار الدخان</string>
     <string name="sound_smoke_alarm_desc">أجهزة إنذار الحريق وكواشف الدخان وصفارات الطوارئ.</string>
     <string name="sound_smoke_alarm_alert_title">إنذار الدخان</string>
     <string name="sound_smoke_alarm_alert_msg">تم سماع صوت إنذار دخان أو حريق بالقرب منك. يُرجى التحقق فورًا.</string>
+    <string name="sound_smoke_alarm_detected_banner">تم اكتشاف إنذار الدخان!</string>
 
     <string name="sound_baby_crying_name">بكاء طفل</string>
     <string name="sound_baby_crying_desc">صوت بكاء أو نداء طفل رضيع بالقرب منك.</string>
     <string name="sound_baby_crying_alert_title">بكاء طفل</string>
     <string name="sound_baby_crying_alert_msg">تم سماع صوت بكاء طفل بالقرب منك.</string>
+    <string name="sound_baby_crying_detected_banner">تم اكتشاف بكاء طفل!</string>
 
     <string name="sound_calling_name">نداء أو صراخ</string>
     <string name="sound_calling_desc">نداء بصوت مرتفع أو شخص يحاول لفت انتباهك.</string>
     <string name="sound_calling_alert_title">نداء أو صراخ</string>
     <string name="sound_calling_alert_msg">هناك شخص ينادي أو يرفع صوته بالقرب منك.</string>
+    <string name="sound_calling_detected_banner">تم اكتشاف شخص ينادي!</string>
 
     <string name="sound_dog_barking_name">نباح كلب</string>
     <string name="sound_dog_barking_desc">صوت نباح أو عواء كلب بالقرب منك.</string>
     <string name="sound_dog_barking_alert_title">نباح كلب</string>
     <string name="sound_dog_barking_alert_msg">تم سماع صوت نباح كلب بالقرب منك.</string>
+    <string name="sound_dog_barking_detected_banner">تم اكتشاف نباح كلب!</string>
 
     <string name="sound_appliance_name">تنبيه جهاز منزلي</string>
     <string name="sound_appliance_desc">مؤقتات المطبخ وصفارات الميكروويف والأجهزة المنزلية.</string>
     <string name="sound_appliance_alert_title">تنبيه جهاز منزلي</string>
     <string name="sound_appliance_alert_msg">تم سماع صوت تنبيه أو مؤقت جهاز منزلي.</string>
+    <string name="sound_appliance_detected_banner">تم اكتشاف تنبيه جهاز منزلي!</string>
 
     <!-- Alerts -->
     <string name="alert_detected_badge">تم اكتشاف صوت</string>
@@ -265,4 +271,92 @@
     <string name="error_recording_short">التسجيل قصير جدًا. حاول التسجيل لمدة ثانية واحدة على الأقل بالقرب من الصوت.</string>
     <string name="error_recording_quiet">لم يُسمع صوت واضح. قرّب هاتفك من مصدر الصوت وحاول مرة أخرى.</string>
     <string name="error_import_failed">تعذر فتح هذا الملف الصوتي. يُرجى اختيار ملف صوتي شائع مثل WAV أو MP3 أو M4A.</string>
+
+    <!-- Customizable Alert System & Alert Experience -->
+    <string name="channel_alerts_urgent_name">تنبيهات الأصوات العاجلة</string>
+    <string name="channel_alerts_urgent_desc">إشعارات عالية الأهمية بملء الشاشة للأصوات الحرجة والطارئة.</string>
+    <string name="alert_custom_detected_exclamation">تم اكتشاف %1$s!</string>
+    <string name="action_snooze_5m">غفوة (٥ دقائق)</string>
+    <string name="action_stop_flash">إيقاف الفلاش</string>
+    <string name="action_allow">سماح وتفعيل</string>
+    <string name="action_customize">تخصيص</string>
+    <string name="action_configure_alert">إعدادات التنبيه</string>
+    <string name="action_preview_style">معاينة التنبيه</string>
+    <string name="action_save_preferences">حفظ نمط التنبيه</string>
+    <string name="alert_preview_mode_badge">معاينة التنبيه</string>
+    <string name="flashlight_active_badge">الفلاش يومض الآن</string>
+
+    <string name="alert_style_standard_title">إشعار قياسي</string>
+    <string name="alert_style_standard_desc">يعرض إشعار أندرويد قياسيًا يتضمن اسم الصوت ووقت الاكتشاف وشعار Echo مع الاهتزاز.</string>
+    <string name="alert_style_fullscreen_title">تنبيه بملء الشاشة</string>
+    <string name="alert_style_fullscreen_desc">يظهر على كامل الشاشة كالمنبّه مع اسم الصوت بخط كبير وأيقونة واضحة وزر الإغلاق والغفوة.</string>
+    <string name="alert_style_flash_title">وميض الفلاش</string>
+    <string name="alert_style_flash_desc">يُومض فلاش الكاميرا الخلفية بنمط آمن ومعتدل حسب السرعة والمدة المحددة.</string>
+    <string name="alert_style_combined_title">تنبيه مدمج</string>
+    <string name="alert_style_combined_desc">اجمع بين التنبيه بملء الشاشة ووميض الفلاش والاهتزاز القوي والإشعار القياسي.</string>
+
+    <string name="flash_speed_title">سرعة الوميض</string>
+    <string name="flash_speed_slow">بطيء</string>
+    <string name="flash_speed_moderate">متوسط</string>
+    <string name="flash_speed_brisk">نشيط</string>
+    <string name="flash_duration_title">المدة القصوى للفلاش</string>
+    <string name="alert_duration_title">مدة التنبيه</string>
+    <string name="alert_duration_until_dismissed">حتى الإغلاق</string>
+    <string name="alert_priority_title">أولوية الإشعار</string>
+    <string name="alert_priority_normal">عادية</string>
+    <string name="alert_priority_high">عالية</string>
+    <string name="alert_priority_urgent">عاجلة</string>
+
+    <string name="photosensitive_warning_title">تنبيه سلامة للحساسية للضوء</string>
+    <string name="photosensitive_warning_body">يستخدم Echo وتيرة وميض معتدلة وآمنة ويتوقف تلقائيًا، لكن الأضواء الوامضة قد تؤثر على المصابين بحساسية الضوء.</string>
+    <string name="flashlight_consent_title">السماح بتنبيهات فلاش الكاميرا؟</string>
+    <string name="flashlight_consent_body">سيقوم Echo بإضاءة ووميض فلاش الكاميرا الخلفية عند اكتشاف الأصوات المحددة، وسيتوقف تلقائيًا عند الإغلاق أو انتهاء المدة. قد تؤثر الأضواء الوامضة على ذوي الحساسية للضوء.</string>
+    <string name="fullscreen_consent_title">السماح بالتنبيهات بملء الشاشة؟</string>
+    <string name="fullscreen_consent_body">يمكن لـ Echo عرض شاشة تنبيه كبيرة كالمنبّه للأصوات المهمة، بما في ذلك فوق شاشة القفل عندما يسمح أندرويد بذلك.</string>
+
+    <string name="status_flash_unavailable">الفلاش غير متوفر: لا يدعم هذا الجهاز فلاش الكاميرا.</string>
+    <string name="status_flash_ready">فلاش الكاميرا جاهز</string>
+    <string name="status_flash_needs_consent">يلزم إذن المستخدم قبل تفعيل تنبيهات الفلاش.</string>
+    <string name="status_fullscreen_blocked_title">التنبيهات بملء الشاشة تحتاج إذن النظام</string>
+    <string name="status_fullscreen_blocked_body">يقيّد أندرويد التنبيهات بملء الشاشة على شاشة القفل حتى يتم السماح بها من إعدادات النظام. ستستمر الإشعارات عالية الأهمية بالظهور.</string>
+    <string name="action_allow_fullscreen_system">السماح من إعدادات أندرويد</string>
+    <string name="status_notifications_ready">الإشعارات مسموحة</string>
+    <string name="status_notifications_blocked_title">الإشعارات محظورة</string>
+    <string name="status_fullscreen_ready">تنبيهات ملء الشاشة مسموحة</string>
+    <string name="action_open_notification_settings">إعدادات الإشعارات</string>
+    <string name="status_dnd_active_title">وضع عدم الإزعاج مفعّل</string>
+    <string name="status_dnd_active_body">يحترم Echo وضع عدم الإزعاج في أندرويد ولن يتجاوز قواعد الصمت في جهازك.</string>
+
+    <string name="settings_alert_experience_title">تجربة التنبيهات</string>
+    <string name="settings_alert_experience_desc">اختر نمط التنبيه الافتراضي — إشعار قياسي أو ملء الشاشة أو وميض الفلاش أو مدمج — وتابع جاهزية جهازك.</string>
+    <string name="settings_default_style_label">النمط الحالي: %1$s</string>
+    <string name="action_customize_your_alerts">تخصيص التنبيهات</string>
+
+    <string name="customize_alerts_title">تخصيص التنبيهات</string>
+    <string name="customize_alerts_subtitle">اختر كيف يلفت Echo انتباهك وجرّب أي نمط تنبيه قبل الحفظ.</string>
+    <string name="customize_combined_layers_title">عناصر التنبيه المدمج</string>
+    <string name="combined_layer_fullscreen">تنبيه مرئي بملء الشاشة</string>
+    <string name="combined_layer_flashlight">وميض الفلاش</string>
+    <string name="combined_layer_vibration">اهتزاز قوي</string>
+    <string name="combined_layer_notification">إشعار قياسي</string>
+    <string name="fullscreen_snooze_toggle_title">تضمين زر الغفوة</string>
+    <string name="fullscreen_snooze_toggle_desc">يتيح تأجيل التنبيهات المتكررة لمدة ٥ دقائق مباشرة من التنبيه.</string>
+    <string name="feedback_alerts_saved">تم حفظ تفضيلات التنبيهات.</string>
+    <string name="feedback_sound_alert_saved">تم تحديث إعدادات التنبيه لـ «%1$s».</string>
+    <string name="feedback_preview_sent">جارٍ عرض معاينة تنبيه %1$s.</string>
+    <string name="feedback_snoozed_5m">تم تأجيل «%1$s» لمدة ٥ دقائق.</string>
+
+    <string name="sound_alert_config_title">تنبيه %1$s</string>
+    <string name="sound_alert_config_subtitle">خصّص نمط التنبيه والاهتزاز والفلاش والمدة والغفوة والأولوية لهذا الصوت.</string>
+    <string name="sound_alert_style_label">نمط التنبيه</string>
+    <string name="sound_alert_flash_toggle_title">وميض فلاش الكاميرا</string>
+    <string name="sound_alert_flash_toggle_desc">يُومض الفلاش الخلفي عند اكتشاف هذا الصوت.</string>
+    <string name="sound_alert_vibrate_toggle_title">الاهتزاز</string>
+    <string name="sound_alert_vibrate_toggle_desc">اهتزاز الهاتف عند اكتشاف هذا الصوت.</string>
+    <string name="sound_alert_snooze_toggle_desc">عرض زر غفوة لمدة ٥ دقائق مع التنبيه.</string>
+
+    <string name="badge_flash_on">فلاش</string>
+    <string name="badge_fullscreen">ملء الشاشة</string>
+    <string name="badge_combined">مدمج</string>
+    <string name="badge_notification">إشعار</string>
 </resources>

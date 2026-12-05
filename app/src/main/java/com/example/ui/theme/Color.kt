@@ -3,8 +3,8 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // Core Echo Brand Palette — derived directly from the official Echo logo
-// Logo background: #020303, Logo ear: #FFFFFF, Logo acoustic waves: #8975DE / #6E60AE
-val EchoObsidian = Color(0xFF020303)
+// Logo background: #000000, Logo ear: #FFFFFF, Logo acoustic waves: #8975DE / #6E60AE
+val EchoObsidian = Color(0xFF000000)
 val EchoInk = Color(0xFF12121A)
 val EchoWaveViolet = Color(0xFF8975DE)
 val EchoPrimary = Color(0xFF5A45C6)       // High-contrast accessible violet on light surfaces

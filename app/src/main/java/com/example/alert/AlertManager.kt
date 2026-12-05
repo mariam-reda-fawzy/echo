@@ -1,31 +1,63 @@
 package com.example.alert
 
-import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.data.local.CustomSoundEntity
+import com.example.data.repository.UserPreferences
+import com.example.model.AlertPriority
+import com.example.model.AlertStyle
+import com.example.model.FlashSpeed
+import com.example.model.SoundAlertConfig
 import com.example.model.SoundCategory
 import com.example.service.SoundMonitoringService
 import com.example.util.AppLanguage
 import com.example.util.LocaleHelper
+import kotlinx.coroutines.flow.StateFlow
+import java.util.concurrent.ConcurrentHashMap
+
+data class ConfiguredAlertRequest(
+    val soundKey: String,
+    val category: SoundCategory?,
+    val customSoundId: Long?,
+    val soundName: String,
+    val alertMessage: String,
+    val timestampMillis: Long,
+    val confidence: Float,
+    val config: SoundAlertConfig,
+    val preferences: UserPreferences,
+    val isAppInForeground: Boolean,
+    val isPreview: Boolean = false
+)
 
 class AlertManager(private val context: Context) {
 
     private val notificationManager: NotificationManager =
         context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+    val flashlightController = FlashlightAlertController(context)
+    val isFlashlightActive: StateFlow<Boolean> = flashlightController.isFlashing
+
+    private val activeNotificationIds = ConcurrentHashMap.newKeySet<Int>()
+
+    private val largeEchoLogoBitmap: Bitmap? by lazy {
+        runCatching {
+            BitmapFactory.decodeResource(context.resources, R.drawable.echo_logo_tight)
+        }.getOrNull()
+    }
 
     @Volatile
     private var currentLanguage: AppLanguage = AppLanguage.ENGLISH
@@ -41,12 +73,15 @@ class AlertManager(private val context: Context) {
         }
     }
 
+    fun getCapabilities(): AlertCapabilitiesSnapshot = AlertCapabilities.inspect(context)
+
     private fun localizedContext(): Context =
         LocaleHelper.createLocalizedContext(context, currentLanguage)
 
     fun ensureNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val lctx = localizedContext()
+
             val monitoringChannel = NotificationChannel(
                 CHANNEL_MONITORING_ID,
                 lctx.getString(R.string.channel_monitoring_name),
@@ -56,7 +91,7 @@ class AlertManager(private val context: Context) {
                 setShowBadge(false)
             }
 
-            val alertsChannel = NotificationChannel(
+            val standardAlertsChannel = NotificationChannel(
                 CHANNEL_ALERTS_ID,
                 lctx.getString(R.string.channel_alerts_name),
                 NotificationManager.IMPORTANCE_HIGH
@@ -67,8 +102,21 @@ class AlertManager(private val context: Context) {
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
 
+            val urgentAlertsChannel = NotificationChannel(
+                CHANNEL_ALERTS_URGENT_ID,
+                lctx.getString(R.string.channel_alerts_urgent_name),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = lctx.getString(R.string.channel_alerts_urgent_desc)
+                enableLights(true)
+                enableVibration(false)
+                setBypassDnd(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
+
             notificationManager.createNotificationChannel(monitoringChannel)
-            notificationManager.createNotificationChannel(alertsChannel)
+            notificationManager.createNotificationChannel(standardAlertsChannel)
+            notificationManager.createNotificationChannel(urgentAlertsChannel)
         }
     }
 
@@ -111,84 +159,158 @@ class AlertManager(private val context: Context) {
             .build()
     }
 
-    fun triggerAlert(
-        category: SoundCategory,
-        confidence: Float,
-        timestampMillis: Long,
-        notificationsEnabled: Boolean,
-        vibrationEnabled: Boolean
-    ) {
-        if (vibrationEnabled) {
-            vibrateForCategory(category)
-        }
-        if (notificationsEnabled) {
-            showDetectionNotification(category, timestampMillis)
-        }
-    }
-
-    fun vibrateForCategory(category: SoundCategory) {
-        val vibrator = resolveVibrator() ?: return
-        if (!vibrator.hasVibrator()) return
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val effect = if (vibrator.hasAmplitudeControl()) {
-                VibrationEffect.createWaveform(
-                    category.vibrationTimings,
-                    category.vibrationAmplitudes,
-                    -1
-                )
-            } else {
-                VibrationEffect.createWaveform(category.vibrationTimings, -1)
-            }
-            vibrator.vibrate(effect)
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator.vibrate(category.vibrationTimings, -1)
-        }
-    }
-
-    fun testVibration() {
-        val vibrator = resolveVibrator() ?: return
-        if (!vibrator.hasVibrator()) return
-
-        val timings = longArrayOf(0, 160, 100, 220)
-        val amplitudes = intArrayOf(0, 200, 0, 255)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val effect = if (vibrator.hasAmplitudeControl()) {
-                VibrationEffect.createWaveform(timings, amplitudes, -1)
-            } else {
-                VibrationEffect.createWaveform(timings, -1)
-            }
-            vibrator.vibrate(effect)
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator.vibrate(timings, -1)
-        }
-    }
-
-    fun showDetectionNotification(
-        category: SoundCategory,
-        timestampMillis: Long
-    ) {
-        if (!canPostNotifications()) return
-
+    fun triggerConfiguredAlert(request: ConfiguredAlertRequest) {
         val lctx = localizedContext()
-        val notificationId = ALERT_NOTIFICATION_BASE_ID + category.ordinal
-        val formattedTime = LocaleHelper.formatTimeOnly(timestampMillis, currentLanguage)
+        val config = request.config
+        val prefs = request.preferences
+        val capabilities = getCapabilities()
 
-        val openAppIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        val notificationId = resolveNotificationId(request.category, request.customSoundId, request.isPreview)
+
+        val resolvedName = request.category?.let { lctx.getString(it.alertTitleRes) }
+            ?: request.soundName
+        val resolvedMessage = request.category?.let { lctx.getString(it.detectedBannerMessageRes) }
+            ?: lctx.getString(R.string.alert_custom_detected_exclamation, request.soundName)
+
+        // 1. Vibration
+        val shouldVibrate = config.vibrationEnabled && prefs.vibrationEnabled &&
+            (config.alertStyle != AlertStyle.COMBINED || prefs.combinedOptions.vibration || request.customSoundId != null || request.category != null)
+        if (shouldVibrate) {
+            vibrateForConfig(
+                category = request.category,
+                strongPulse = config.alertStyle == AlertStyle.COMBINED || config.priority == AlertPriority.URGENT
+            )
         }
+
+        // 2. Flashlight (strictly requires hardware availability AND explicit user consent)
+        val wantFlashlight = config.effectiveFlashlight() &&
+            prefs.flashlightAlertEnabled &&
+            prefs.flashlightConsentGranted &&
+            capabilities.hasFlashlightHardware
+
+        val flashDurationSec = config.effectiveFlashDurationSeconds(prefs.flashDurationSeconds)
+        val flashStarted = if (wantFlashlight) {
+            flashlightController.startFlashing(
+                durationSeconds = flashDurationSec,
+                speed = prefs.flashSpeed
+            )
+        } else {
+            false
+        }
+
+        // 3. Full-Screen Alert (requires user consent + respects Android permission rules)
+        val wantFullScreen = config.effectiveFullScreen() &&
+            prefs.fullScreenAlertEnabled &&
+            prefs.fullScreenConsentGranted
+
+        val payload = FullScreenAlertPayload(
+            alertId = request.timestampMillis,
+            soundKey = request.soundKey,
+            notificationId = notificationId,
+            category = request.category,
+            customSoundName = if (request.category == null) request.soundName else null,
+            soundName = resolvedName,
+            alertMessage = resolvedMessage,
+            timestampMillis = request.timestampMillis,
+            priority = config.priority,
+            durationSeconds = config.alertDurationSeconds,
+            snoozeEnabled = config.snoozeEnabled,
+            isFlashlightActive = flashStarted,
+            isPreview = request.isPreview
+        )
+
+        if (wantFullScreen) {
+            AlertSessionBus.publishFullScreenAlert(payload)
+        }
+
+        val shouldLaunchDirectly = wantFullScreen && (request.isAppInForeground || request.isPreview)
+        val canAttachFullScreenIntent = wantFullScreen &&
+            capabilities.canUseFullScreenIntent &&
+            (config.priority != AlertPriority.NORMAL || request.isPreview)
+
+        // 4. Android Notification (with Echo logo, sound name, time, Dismiss & Snooze)
+        val shouldPostNotification = prefs.notificationsEnabled &&
+            capabilities.canPostNotifications &&
+            (config.effectiveStandardNotification() || canAttachFullScreenIntent)
+
+        if (shouldPostNotification) {
+            postDetectionNotification(
+                payload = payload,
+                includeFullScreenIntent = canAttachFullScreenIntent
+            )
+        }
+
+        if (shouldLaunchDirectly) {
+            launchFullScreenActivity(payload)
+        }
+    }
+
+    fun startFlashlightPreview(durationSeconds: Int, speed: FlashSpeed): Boolean {
+        if (!flashlightController.hasTorchHardware()) return false
+        return flashlightController.startFlashing(durationSeconds, speed)
+    }
+
+    fun stopFlashlight() {
+        flashlightController.stopFlashing()
+    }
+
+    fun stopAllAlertEffects(notificationId: Int? = null) {
+        flashlightController.stopFlashing()
+        resolveVibrator()?.cancel()
+        AlertSessionBus.clearFullScreenAlert()
+        if (notificationId != null) {
+            dismissNotification(notificationId)
+        } else {
+            activeNotificationIds.toList().forEach { id ->
+                dismissNotification(id)
+            }
+        }
+    }
+
+    fun launchFullScreenActivity(payload: FullScreenAlertPayload) {
+        val intent = FullScreenAlertActivity.createIntent(context, payload).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+            )
+        }
+        runCatching {
+            context.startActivity(intent)
+        }
+    }
+
+    private fun postDetectionNotification(
+        payload: FullScreenAlertPayload,
+        includeFullScreenIntent: Boolean
+    ) {
+        val lctx = localizedContext()
+        val notificationId = payload.notificationId
+        val formattedTime = LocaleHelper.formatTimeOnly(payload.timestampMillis, currentLanguage)
+
+        val openIntent = if (includeFullScreenIntent || payload.priority == AlertPriority.URGENT) {
+            FullScreenAlertActivity.createIntent(context, payload).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+        } else {
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+        }
+
         val openPendingIntent = PendingIntent.getActivity(
             context,
             notificationId,
-            openAppIntent,
+            openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val dismissIntent = Intent(context, NotificationDismissReceiver::class.java).apply {
             action = NotificationDismissReceiver.ACTION_DISMISS_ALERT
             putExtra(NotificationDismissReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+            putExtra(NotificationDismissReceiver.EXTRA_SOUND_KEY, payload.soundKey)
         }
         val dismissPendingIntent = PendingIntent.getBroadcast(
             context,
@@ -197,66 +319,104 @@ class AlertManager(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val title = lctx.getString(category.alertTitleRes)
-        val shortMsg = lctx.getString(category.alertMessageRes)
-        val timeLine = lctx.getString(R.string.alert_detected_at, formattedTime)
-        val bigText = lctx.getString(R.string.alert_notification_body, shortMsg, timeLine)
+        val channelId = if (payload.priority == AlertPriority.URGENT) {
+            CHANNEL_ALERTS_URGENT_ID
+        } else {
+            CHANNEL_ALERTS_ID
+        }
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS_ID)
+        val compatPriority = when (payload.priority) {
+            AlertPriority.URGENT -> NotificationCompat.PRIORITY_MAX
+            AlertPriority.HIGH -> NotificationCompat.PRIORITY_HIGH
+            AlertPriority.NORMAL -> NotificationCompat.PRIORITY_DEFAULT
+        }
+
+        val category = if (payload.priority == AlertPriority.URGENT && includeFullScreenIntent) {
+            NotificationCompat.CATEGORY_ALARM
+        } else {
+            NotificationCompat.CATEGORY_EVENT
+        }
+
+        val timeLine = lctx.getString(R.string.alert_detected_at, formattedTime)
+        val bigText = lctx.getString(R.string.alert_notification_body, payload.alertMessage, timeLine)
+
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat_soundaware)
-            .setContentTitle(title)
-            .setContentText(shortMsg)
+            .setContentTitle(payload.soundName)
+            .setContentText(bigText)
+            .setSubText(timeLine)
             .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
-            .setPriority(
-                if (category.isHighPriority) {
-                    NotificationCompat.PRIORITY_MAX
-                } else {
-                    NotificationCompat.PRIORITY_HIGH
-                }
-            )
-            .setCategory(
-                if (category.isHighPriority) {
-                    NotificationCompat.CATEGORY_ALARM
-                } else {
-                    NotificationCompat.CATEGORY_EVENT
-                }
-            )
+            .setPriority(compatPriority)
+            .setCategory(category)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
-            .setWhen(timestampMillis)
+            .setWhen(payload.timestampMillis)
             .setShowWhen(true)
             .setContentIntent(openPendingIntent)
+            .setDeleteIntent(dismissPendingIntent)
             .addAction(
                 0,
                 lctx.getString(R.string.action_dismiss),
                 dismissPendingIntent
             )
-            .build()
 
-        NotificationManagerCompat.from(context).notify(notificationId, notification)
+        if (largeEchoLogoBitmap != null) {
+            builder.setLargeIcon(largeEchoLogoBitmap)
+        }
+
+        if (payload.snoozeEnabled) {
+            val snoozeIntent = Intent(context, NotificationDismissReceiver::class.java).apply {
+                action = NotificationDismissReceiver.ACTION_SNOOZE_ALERT
+                putExtra(NotificationDismissReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+                putExtra(NotificationDismissReceiver.EXTRA_SOUND_KEY, payload.soundKey)
+            }
+            val snoozePendingIntent = PendingIntent.getBroadcast(
+                context,
+                notificationId + 300,
+                snoozeIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(
+                0,
+                lctx.getString(R.string.action_snooze_5m),
+                snoozePendingIntent
+            )
+        }
+
+        if (includeFullScreenIntent) {
+            val fsIntent = FullScreenAlertActivity.createIntent(context, payload).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val fsPendingIntent = PendingIntent.getActivity(
+                context,
+                notificationId + 500,
+                fsIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.setFullScreenIntent(fsPendingIntent, true)
+        }
+
+        activeNotificationIds.add(notificationId)
+        NotificationManagerCompat.from(context).notify(notificationId, builder.build())
     }
 
-    fun triggerCustomSoundAlert(
-        customSoundId: Long,
-        soundName: String,
-        confidence: Float,
-        timestampMillis: Long,
-        notificationsEnabled: Boolean,
-        vibrationEnabled: Boolean
-    ) {
-        if (vibrationEnabled) {
-            vibrateForCustomSound()
-        }
-        if (notificationsEnabled) {
-            showCustomSoundNotification(customSoundId, soundName, timestampMillis)
-        }
-    }
-
-    fun vibrateForCustomSound() {
+    fun vibrateForConfig(category: SoundCategory?, strongPulse: Boolean) {
         val vibrator = resolveVibrator() ?: return
         if (!vibrator.hasVibrator()) return
 
-        val timings = longArrayOf(0, 200, 100, 200, 100, 300)
-        val amplitudes = intArrayOf(0, 220, 0, 220, 0, 255)
+        val timings = when {
+            strongPulse -> longArrayOf(0, 320, 110, 320, 110, 420)
+            category != null -> category.vibrationTimings
+            else -> longArrayOf(0, 220, 110, 240)
+        }
+        val amplitudes = when {
+            strongPulse -> intArrayOf(0, 255, 0, 255, 0, 255)
+            category != null -> category.vibrationAmplitudes
+            else -> intArrayOf(0, 220, 0, 255)
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val effect = if (vibrator.hasAmplitudeControl()) {
                 VibrationEffect.createWaveform(timings, amplitudes, -1)
@@ -270,75 +430,50 @@ class AlertManager(private val context: Context) {
         }
     }
 
-    fun showCustomSoundNotification(
-        customSoundId: Long,
-        soundName: String,
-        timestampMillis: Long
-    ) {
-        if (!canPostNotifications()) return
+    fun testVibration(strong: Boolean = false) {
+        val vibrator = resolveVibrator() ?: return
+        if (!vibrator.hasVibrator()) return
 
-        val lctx = localizedContext()
-        val notificationId = CUSTOM_ALERT_NOTIFICATION_BASE_ID + (customSoundId % 1000L).toInt()
-        val formattedTime = LocaleHelper.formatTimeOnly(timestampMillis, currentLanguage)
-
-        val openAppIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        val timings = if (strong) {
+            longArrayOf(0, 280, 100, 340)
+        } else {
+            longArrayOf(0, 160, 100, 220)
         }
-        val openPendingIntent = PendingIntent.getActivity(
-            context,
-            notificationId,
-            openAppIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val dismissIntent = Intent(context, NotificationDismissReceiver::class.java).apply {
-            action = NotificationDismissReceiver.ACTION_DISMISS_ALERT
-            putExtra(NotificationDismissReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+        val amplitudes = if (strong) {
+            intArrayOf(0, 255, 0, 255)
+        } else {
+            intArrayOf(0, 200, 0, 255)
         }
-        val dismissPendingIntent = PendingIntent.getBroadcast(
-            context,
-            notificationId + 500,
-            dismissIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val shortMessage = lctx.getString(R.string.alert_custom_message, soundName)
-        val timeLine = lctx.getString(R.string.alert_detected_at, formattedTime)
-        val bodyText = lctx.getString(R.string.alert_notification_body, shortMessage, timeLine)
-
-        val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS_ID)
-            .setSmallIcon(R.drawable.ic_stat_soundaware)
-            .setContentTitle(soundName)
-            .setContentText(shortMessage)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(bodyText))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_EVENT)
-            .setAutoCancel(true)
-            .setWhen(timestampMillis)
-            .setShowWhen(true)
-            .setContentIntent(openPendingIntent)
-            .addAction(
-                0,
-                lctx.getString(R.string.action_dismiss),
-                dismissPendingIntent
-            )
-            .build()
-
-        NotificationManagerCompat.from(context).notify(notificationId, notification)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val effect = if (vibrator.hasAmplitudeControl()) {
+                VibrationEffect.createWaveform(timings, amplitudes, -1)
+            } else {
+                VibrationEffect.createWaveform(timings, -1)
+            }
+            vibrator.vibrate(effect)
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(timings, -1)
+        }
     }
 
     fun dismissNotification(notificationId: Int) {
+        activeNotificationIds.remove(notificationId)
         NotificationManagerCompat.from(context).cancel(notificationId)
     }
 
-    fun canPostNotifications(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        } else {
-            true
+    fun canPostNotifications(): Boolean = getCapabilities().canPostNotifications
+
+    private fun resolveNotificationId(
+        category: SoundCategory?,
+        customSoundId: Long?,
+        isPreview: Boolean
+    ): Int {
+        if (isPreview) return PREVIEW_NOTIFICATION_ID
+        return when {
+            category != null -> ALERT_NOTIFICATION_BASE_ID + category.ordinal
+            customSoundId != null -> CUSTOM_ALERT_NOTIFICATION_BASE_ID + (customSoundId % 1000L).toInt()
+            else -> ALERT_NOTIFICATION_BASE_ID
         }
     }
 
@@ -355,9 +490,11 @@ class AlertManager(private val context: Context) {
     companion object {
         const val CHANNEL_MONITORING_ID = "soundaware_monitoring"
         const val CHANNEL_ALERTS_ID = "soundaware_alerts"
+        const val CHANNEL_ALERTS_URGENT_ID = "soundaware_alerts_urgent"
         const val MONITORING_NOTIFICATION_ID = 1001
         private const val ALERT_NOTIFICATION_BASE_ID = 2000
         private const val CUSTOM_ALERT_NOTIFICATION_BASE_ID = 3000
+        private const val PREVIEW_NOTIFICATION_ID = 4001
         private const val REQUEST_OPEN_APP = 101
         private const val REQUEST_STOP_SERVICE = 102
     }

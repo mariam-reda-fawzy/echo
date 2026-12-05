@@ -11,6 +11,10 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.model.AlertStyle
+import com.example.model.CombinedAlertOptions
+import com.example.model.FlashSpeed
+import com.example.model.SoundAlertConfig
 import com.example.model.SoundCategory
 import com.example.util.AppLanguage
 import kotlinx.coroutines.flow.Flow
@@ -29,13 +33,31 @@ data class UserPreferences(
     val notificationsEnabled: Boolean = true,
     val language: AppLanguage = AppLanguage.ENGLISH,
     val visualAlertOverlayEnabled: Boolean = true,
-    val alertCooldownSeconds: Int = DEFAULT_ALERT_COOLDOWN_SECONDS
+    val alertCooldownSeconds: Int = DEFAULT_ALERT_COOLDOWN_SECONDS,
+    // Global Alert Experience Preferences
+    val defaultAlertStyle: AlertStyle = AlertStyle.COMBINED,
+    val flashlightAlertEnabled: Boolean = false,
+    val flashlightConsentGranted: Boolean = false,
+    val flashDurationSeconds: Int = DEFAULT_FLASH_DURATION_SECONDS,
+    val flashSpeed: FlashSpeed = FlashSpeed.MODERATE,
+    val fullScreenAlertEnabled: Boolean = true,
+    val fullScreenConsentGranted: Boolean = false,
+    val fullScreenDurationSeconds: Int = DEFAULT_FULL_SCREEN_DURATION_SECONDS,
+    val fullScreenSnoozeEnabled: Boolean = true,
+    val combinedOptions: CombinedAlertOptions = CombinedAlertOptions(),
+    val categoryAlertConfigs: Map<String, SoundAlertConfig> = SoundAlertConfig.defaultCategoryConfigs()
 ) {
+    fun configForCategory(category: SoundCategory): SoundAlertConfig {
+        return categoryAlertConfigs[category.id] ?: SoundAlertConfig.defaultForCategory(category)
+    }
+
     companion object {
         const val MIN_CONFIDENCE_THRESHOLD = 0.15f
         const val MAX_CONFIDENCE_THRESHOLD = 0.85f
         const val DEFAULT_CONFIDENCE_THRESHOLD = 0.35f
         const val DEFAULT_ALERT_COOLDOWN_SECONDS = 10
+        const val DEFAULT_FLASH_DURATION_SECONDS = 10
+        const val DEFAULT_FULL_SCREEN_DURATION_SECONDS = 15
     }
 }
 
@@ -50,7 +72,24 @@ class UserPreferencesRepository(private val context: Context) {
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val VISUAL_ALERT_OVERLAY_ENABLED = booleanPreferencesKey("visual_alert_overlay_enabled")
         val ALERT_COOLDOWN_SECONDS = intPreferencesKey("alert_cooldown_seconds")
+
+        val DEFAULT_ALERT_STYLE = stringPreferencesKey("default_alert_style")
+        val FLASHLIGHT_ALERT_ENABLED = booleanPreferencesKey("flashlight_alert_enabled")
+        val FLASHLIGHT_CONSENT_GRANTED = booleanPreferencesKey("flashlight_consent_granted")
+        val FLASH_DURATION_SECONDS = intPreferencesKey("flash_duration_seconds")
+        val FLASH_SPEED = stringPreferencesKey("flash_speed")
+        val FULL_SCREEN_ALERT_ENABLED = booleanPreferencesKey("full_screen_alert_enabled")
+        val FULL_SCREEN_CONSENT_GRANTED = booleanPreferencesKey("full_screen_consent_granted")
+        val FULL_SCREEN_DURATION_SECONDS = intPreferencesKey("full_screen_duration_seconds")
+        val FULL_SCREEN_SNOOZE_ENABLED = booleanPreferencesKey("full_screen_snooze_enabled")
+        val COMBINED_FULL_SCREEN = booleanPreferencesKey("combined_full_screen")
+        val COMBINED_FLASHLIGHT = booleanPreferencesKey("combined_flashlight")
+        val COMBINED_VIBRATION = booleanPreferencesKey("combined_vibration")
+        val COMBINED_NOTIFICATION = booleanPreferencesKey("combined_notification")
     }
+
+    private fun categoryConfigKey(categoryId: String) =
+        stringPreferencesKey("category_alert_config_$categoryId")
 
     val userPreferencesFlow: Flow<UserPreferences> = context.soundAwareDataStore.data
         .catch { exception ->
@@ -67,6 +106,12 @@ class UserPreferencesRepository(private val context: Context) {
             } else {
                 SoundCategory.defaultEnabledIds
             }
+
+            val categoryConfigs = SoundCategory.entries.associate { cat ->
+                val stored = SoundAlertConfig.deserialize(prefs[categoryConfigKey(cat.id)])
+                cat.id to (stored ?: SoundAlertConfig.defaultForCategory(cat))
+            }
+
             UserPreferences(
                 enabledCategoryIds = enabledCategories,
                 confidenceThreshold = (prefs[Keys.CONFIDENCE_THRESHOLD]
@@ -81,7 +126,32 @@ class UserPreferencesRepository(private val context: Context) {
                 visualAlertOverlayEnabled = prefs[Keys.VISUAL_ALERT_OVERLAY_ENABLED] ?: true,
                 alertCooldownSeconds = (prefs[Keys.ALERT_COOLDOWN_SECONDS]
                     ?: UserPreferences.DEFAULT_ALERT_COOLDOWN_SECONDS)
-                    .coerceIn(5, 30)
+                    .coerceIn(5, 30),
+                defaultAlertStyle = AlertStyle.fromName(
+                    prefs[Keys.DEFAULT_ALERT_STYLE] ?: AlertStyle.COMBINED.name
+                ),
+                flashlightAlertEnabled = prefs[Keys.FLASHLIGHT_ALERT_ENABLED] ?: false,
+                flashlightConsentGranted = prefs[Keys.FLASHLIGHT_CONSENT_GRANTED] ?: false,
+                flashDurationSeconds = (prefs[Keys.FLASH_DURATION_SECONDS]
+                    ?: UserPreferences.DEFAULT_FLASH_DURATION_SECONDS)
+                    .coerceIn(
+                        SoundAlertConfig.MIN_FLASH_DURATION_SECONDS,
+                        SoundAlertConfig.MAX_FLASH_DURATION_SECONDS
+                    ),
+                flashSpeed = FlashSpeed.fromName(prefs[Keys.FLASH_SPEED]),
+                fullScreenAlertEnabled = prefs[Keys.FULL_SCREEN_ALERT_ENABLED] ?: true,
+                fullScreenConsentGranted = prefs[Keys.FULL_SCREEN_CONSENT_GRANTED] ?: false,
+                fullScreenDurationSeconds = (prefs[Keys.FULL_SCREEN_DURATION_SECONDS]
+                    ?: UserPreferences.DEFAULT_FULL_SCREEN_DURATION_SECONDS)
+                    .coerceIn(0, 60),
+                fullScreenSnoozeEnabled = prefs[Keys.FULL_SCREEN_SNOOZE_ENABLED] ?: true,
+                combinedOptions = CombinedAlertOptions(
+                    fullScreen = prefs[Keys.COMBINED_FULL_SCREEN] ?: true,
+                    flashlight = prefs[Keys.COMBINED_FLASHLIGHT] ?: true,
+                    vibration = prefs[Keys.COMBINED_VIBRATION] ?: true,
+                    standardNotification = prefs[Keys.COMBINED_NOTIFICATION] ?: true
+                ),
+                categoryAlertConfigs = categoryConfigs
             )
         }
 
@@ -151,6 +221,58 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setAlertCooldownSeconds(seconds: Int) {
         context.soundAwareDataStore.edit { prefs ->
             prefs[Keys.ALERT_COOLDOWN_SECONDS] = seconds.coerceIn(5, 30)
+        }
+    }
+
+    suspend fun saveAlertExperienceSettings(
+        defaultAlertStyle: AlertStyle,
+        flashlightAlertEnabled: Boolean,
+        flashlightConsentGranted: Boolean,
+        flashDurationSeconds: Int,
+        flashSpeed: FlashSpeed,
+        fullScreenAlertEnabled: Boolean,
+        fullScreenConsentGranted: Boolean,
+        fullScreenDurationSeconds: Int,
+        fullScreenSnoozeEnabled: Boolean,
+        combinedOptions: CombinedAlertOptions
+    ) {
+        context.soundAwareDataStore.edit { prefs ->
+            prefs[Keys.DEFAULT_ALERT_STYLE] = defaultAlertStyle.name
+            prefs[Keys.FLASHLIGHT_ALERT_ENABLED] = flashlightAlertEnabled
+            prefs[Keys.FLASHLIGHT_CONSENT_GRANTED] = flashlightConsentGranted
+            prefs[Keys.FLASH_DURATION_SECONDS] = flashDurationSeconds.coerceIn(
+                SoundAlertConfig.MIN_FLASH_DURATION_SECONDS,
+                SoundAlertConfig.MAX_FLASH_DURATION_SECONDS
+            )
+            prefs[Keys.FLASH_SPEED] = flashSpeed.name
+            prefs[Keys.FULL_SCREEN_ALERT_ENABLED] = fullScreenAlertEnabled
+            prefs[Keys.FULL_SCREEN_CONSENT_GRANTED] = fullScreenConsentGranted
+            prefs[Keys.FULL_SCREEN_DURATION_SECONDS] = fullScreenDurationSeconds.coerceIn(0, 60)
+            prefs[Keys.FULL_SCREEN_SNOOZE_ENABLED] = fullScreenSnoozeEnabled
+            prefs[Keys.COMBINED_FULL_SCREEN] = combinedOptions.fullScreen
+            prefs[Keys.COMBINED_FLASHLIGHT] = combinedOptions.flashlight
+            prefs[Keys.COMBINED_VIBRATION] = combinedOptions.vibration
+            prefs[Keys.COMBINED_NOTIFICATION] = combinedOptions.standardNotification
+        }
+    }
+
+    suspend fun grantFlashlightConsent(enabled: Boolean = true) {
+        context.soundAwareDataStore.edit { prefs ->
+            prefs[Keys.FLASHLIGHT_CONSENT_GRANTED] = true
+            prefs[Keys.FLASHLIGHT_ALERT_ENABLED] = enabled
+        }
+    }
+
+    suspend fun grantFullScreenConsent(enabled: Boolean = true) {
+        context.soundAwareDataStore.edit { prefs ->
+            prefs[Keys.FULL_SCREEN_CONSENT_GRANTED] = true
+            prefs[Keys.FULL_SCREEN_ALERT_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setCategoryAlertConfig(categoryId: String, config: SoundAlertConfig) {
+        context.soundAwareDataStore.edit { prefs ->
+            prefs[categoryConfigKey(categoryId)] = config.serialize()
         }
     }
 }
