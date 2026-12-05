@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -60,7 +61,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,7 +72,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -77,7 +83,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
@@ -85,11 +94,16 @@ import com.example.audio.ActiveAlert
 import com.example.audio.ListeningState
 import com.example.model.SoundCategory
 import com.example.ui.theme.ActiveTeal
+import com.example.ui.theme.CairoArabicFontFamily
 import com.example.ui.theme.EchoObsidian
 import com.example.ui.theme.EchoWaveViolet
+import com.example.ui.theme.PoppinsFontFamily
 import com.example.util.LocalEchoLocale
 import com.example.util.LocaleHelper
 import com.example.util.echoString
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private const val ECHO_LOGO_ASPECT_RATIO = 540f / 492f
 
@@ -129,52 +143,175 @@ fun EchoLogoMark(
 }
 
 /**
- * Minimal, flagship branded splash screen featuring the untouched official Echo logo
- * seamlessly resting on its matching #000000 canvas with responsive sizing across screens.
+ * Complete Echo brand lockup combining the untouched official ear + purple waves artwork
+ * with the crisp "Echo" wordmark on pure #000000 black background.
  */
 @Composable
-fun EchoSplashScreen(modifier: Modifier = Modifier) {
+fun EchoBrandLockup(
+    logoWidth: Dp,
+    wordmarkSize: TextUnit,
+    modifier: Modifier = Modifier,
+    spacing: Dp = 12.dp
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(spacing)
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.echo_logo_tight),
+            contentDescription = echoString(R.string.app_name),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .width(logoWidth)
+                .aspectRatio(ECHO_LOGO_ASPECT_RATIO)
+        )
+
+        Text(
+            text = echoString(R.string.app_name),
+            fontFamily = PoppinsFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = wordmarkSize,
+            lineHeight = wordmarkSize * 1.15f,
+            letterSpacing = 0.4.sp,
+            color = Color.White,
+            maxLines = 1
+        )
+    }
+}
+
+/**
+ * Two-stage ~3-second branded splash screen:
+ * - Stage 1 (0.0s - 1.0s): Complete Echo logo (ear + purple waves + "Echo" wordmark) centered cleanly.
+ * - Stage 2 (1.0s - 3.0s): Complete logo glides smoothly downward and scales subtly smaller while
+ *   the official Echo slogan fades cleanly into the exact screen center before revealing Home.
+ */
+@Composable
+fun EchoSplashScreen(
+    onFinished: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val echoLocale = LocalEchoLocale.current
+    val density = LocalDensity.current
+
+    val entranceAlpha = remember { Animatable(0f) }
+    val stageTwoProgress = remember { Animatable(0f) }
+    val sloganAlpha = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        entranceAlpha.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing)
+        )
+        delay(750L) // Stage 1 ends at ~1.0s
+
+        coroutineScope {
+            launch {
+                stageTwoProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing)
+                )
+            }
+            launch {
+                delay(200L) // Begins fading slogan around ~1.2s
+                sloganAlpha.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing)
+                )
+            }
+        }
+
+        delay(1100L) // Hold centered slogan & anchored logo cleanly until ~3.0s total
+        onFinished()
+    }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(EchoObsidian)
+            .safeDrawingPadding()
             .testTag("echo_splash_screen"),
         contentAlignment = Alignment.Center
     ) {
-        val logoWidth = (minOf(maxWidth, maxHeight) * 0.36f).coerceIn(136.dp, 210.dp)
+        val minDim = minOf(maxWidth, maxHeight)
+        val isCompactHeight = maxHeight < 430.dp
+        val logoWidth = (minDim * 0.34f).coerceIn(96.dp, 184.dp)
+        val wordmarkSize = if (isCompactHeight) 25.sp else 34.sp
+        val bottomClearance = (maxHeight * 0.14f).coerceIn(50.dp, 92.dp)
+        val targetDownwardShiftPx = with(density) {
+            (maxHeight / 2f - bottomClearance).coerceAtLeast(64.dp).toPx()
+        }
 
+        val currentProgress = stageTwoProgress.value
+        val logoScale = lerp(1f, 0.68f, currentProgress)
+        val logoTranslationY = lerp(0f, targetDownwardShiftPx, currentProgress)
+        val currentSloganAlpha = sloganAlpha.value
+        val sloganTranslationY = with(density) { ((1f - currentSloganAlpha) * 8.dp.toPx()) }
+
+        // Subtle atmospheric purple glow behind center slogan in Stage 2 (kept clear of #000000 logo area)
+        if (currentSloganAlpha > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(220.dp)
+                    .graphicsLayer { alpha = currentSloganAlpha }
+                    .background(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                EchoWaveViolet.copy(alpha = 0.12f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+        }
+
+        // Centered Stage 2 Official Slogan
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-            modifier = Modifier.padding(horizontal = 32.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 32.dp)
+                .graphicsLayer {
+                    alpha = currentSloganAlpha
+                    translationY = sloganTranslationY
+                }
+                .testTag("echo_splash_slogan")
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.echo_logo_tight),
-                contentDescription = echoString(R.string.app_name),
-                contentScale = ContentScale.Fit,
+            Box(
                 modifier = Modifier
-                    .width(logoWidth)
-                    .aspectRatio(ECHO_LOGO_ASPECT_RATIO)
+                    .width(40.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(EchoWaveViolet.copy(alpha = 0.85f))
             )
 
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = echoString(R.string.app_name),
-                    style = MaterialTheme.typography.displaySmall,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = echoString(R.string.app_tagline),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.76f),
-                    textAlign = TextAlign.Center
-                )
-            }
+            Text(
+                text = echoString(R.string.app_slogan),
+                fontFamily = if (echoLocale.language.isRtl) CairoArabicFontFamily else PoppinsFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = if (isCompactHeight) 20.sp else 24.sp,
+                lineHeight = if (isCompactHeight) 28.sp else 34.sp,
+                color = Color(0xFFF4F1FF),
+                textAlign = TextAlign.Center
+            )
         }
+
+        // Stage 1 centered complete logo -> glides smoothly downward to bottom portion in Stage 2
+        EchoBrandLockup(
+            logoWidth = logoWidth,
+            wordmarkSize = wordmarkSize,
+            spacing = if (isCompactHeight) 8.dp else 12.dp,
+            modifier = Modifier
+                .graphicsLayer {
+                    alpha = entranceAlpha.value
+                    scaleX = logoScale
+                    scaleY = logoScale
+                    translationY = logoTranslationY
+                }
+                .testTag("echo_splash_logo_lockup")
+        )
     }
 }
 

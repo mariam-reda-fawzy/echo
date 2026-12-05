@@ -68,11 +68,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.example.BuildConfig
 import com.example.R
 import com.example.alert.AlertCapabilitiesSnapshot
 import com.example.data.repository.UserPreferences
+import com.example.ui.components.EchoBrandLockup
 import com.example.ui.components.EchoLogoMark
+import com.example.ui.theme.EchoObsidian
 import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.echoStatusColors
 import com.example.util.AppLanguage
@@ -104,6 +110,14 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
+    var showAboutDialog by rememberSaveable { mutableStateOf(false) }
+
+    if (showAboutDialog) {
+        AboutEchoDialog(
+            versionName = BuildConfig.VERSION_NAME,
+            onDismiss = { showAboutDialog = false }
+        )
+    }
 
     if (showClearDialog) {
         AlertDialog(
@@ -755,19 +769,27 @@ fun SettingsScreen(
             // 6. About Echo Section
             SettingsSectionCard(
                 title = echoString(R.string.settings_about_title),
-                icon = Icons.Rounded.Info
+                icon = Icons.Rounded.Info,
+                modifier = Modifier.testTag("settings_about_card")
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     EchoLogoMark(size = 60.dp, cornerRadius = 16.dp)
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
                             text = echoString(R.string.app_name),
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = echoString(R.string.app_slogan),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.testTag("settings_about_slogan")
                         )
                         Text(
                             text = echoString(R.string.settings_version_label, BuildConfig.VERSION_NAME),
@@ -776,6 +798,12 @@ fun SettingsScreen(
                         )
                     }
                 }
+
+                Text(
+                    text = echoString(R.string.settings_about_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
                 Surface(
                     shape = RoundedCornerShape(14.dp),
@@ -808,6 +836,22 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                OutlinedButton(
+                    onClick = { showAboutDialog = true },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("open_about_dialog_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(echoString(R.string.action_about_details))
+                }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -1103,3 +1147,122 @@ private fun SettingsSectionCard(
         }
     }
 }
+
+@Composable
+private fun AboutEchoDialog(
+    versionName: String,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("about_echo_dialog")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(EchoObsidian)
+                        .padding(vertical = 20.dp, horizontal = 20.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    EchoBrandLockup(
+                        logoWidth = 76.dp,
+                        wordmarkSize = 24.sp,
+                        spacing = 8.dp
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = echoString(R.string.app_slogan),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .padding(horizontal = 14.dp, vertical = 6.dp)
+                                .testTag("about_dialog_slogan")
+                        )
+                    }
+
+                    Text(
+                        text = echoString(R.string.settings_version_label, versionName),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Text(
+                        text = echoString(R.string.about_dialog_mission),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Shield,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .size(18.dp)
+                            )
+                            Text(
+                                text = echoString(R.string.settings_privacy_promise),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = echoString(R.string.settings_safety_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Button(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("about_dialog_close_button")
+                    ) {
+                        Text(echoString(R.string.action_done))
+                    }
+                }
+            }
+        }
+    }
+}
+

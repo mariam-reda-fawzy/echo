@@ -196,12 +196,6 @@ private fun EchoAppContent(
     val coroutineScope = rememberCoroutineScope()
 
     var showSplash by rememberSaveable { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        if (showSplash) {
-            delay(1050L)
-            showSplash = false
-        }
-    }
 
     var editingCustomSound by remember { mutableStateOf<CustomSoundEntity?>(null) }
     var showFullAlertDialog by remember { mutableStateOf(false) }
@@ -752,12 +746,14 @@ private fun EchoAppContent(
             }
         }
 
-        // Minimal, elegant Echo splash overlay on initial app start
+        // Two-stage animated Echo splash overlay on app launch (~3s)
         AnimatedVisibility(
             visible = showSplash,
-            exit = fadeOut(animationSpec = tween(durationMillis = 360))
+            exit = fadeOut(animationSpec = tween(durationMillis = 420))
         ) {
-            EchoSplashScreen()
+            EchoSplashScreen(
+                onFinished = { showSplash = false }
+            )
         }
     }
 }

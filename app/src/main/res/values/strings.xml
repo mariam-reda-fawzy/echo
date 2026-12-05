@@ -1,7 +1,8 @@
 <resources>
     <string name="app_name">Echo</string>
-    <string name="app_tagline">Sound awareness, made clear</string>
-    <string name="brand_subtitle">Personal Sound Companion</string>
+    <string name="app_slogan">Because Every Sound Matters.</string>
+    <string name="app_tagline">Because Every Sound Matters.</string>
+    <string name="brand_subtitle">Because Every Sound Matters.</string>
 
     <!-- Greetings -->
     <string name="greeting_morning">Good morning</string>
@@ -259,6 +260,9 @@
     <string name="sensitivity_hint_high">Picks up softer or more distant sounds.</string>
 
     <string name="settings_about_title">About Echo</string>
+    <string name="settings_about_desc">Designed for calm, accessible real-time awareness of everyday and emergency sounds.</string>
+    <string name="action_about_details">App Info &amp; About Echo</string>
+    <string name="about_dialog_mission">Echo helps people with hearing difficulties notice important sounds around them using private, on-device sound recognition and customizable visual, flashlight, and vibration alerts.</string>
     <string name="settings_version_label">Version %1$s</string>
     <string name="settings_privacy_promise">Private by design: All sound listening happens directly on your phone. Echo never uploads your audio.</string>
     <string name="settings_safety_note">Safety reminder: Echo is designed to assist your awareness of everyday sounds and should be used alongside certified smoke detectors and emergency alerting systems.</string>

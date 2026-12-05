@@ -79,6 +79,7 @@ import com.example.model.SoundAlertConfig
 import com.example.model.SoundCategory
 import com.example.ui.components.CategoryIconBadge
 import com.example.ui.components.CustomSoundIconBadge
+import com.example.ui.components.EchoLogoMark
 import com.example.ui.components.SoundTypePill
 import com.example.ui.theme.echoStatusColors
 import com.example.util.LocalEchoLocale
@@ -387,6 +388,26 @@ fun MySoundsScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
                                 )
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                                    modifier = Modifier.padding(top = 4.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        EchoLogoMark(size = 22.dp, cornerRadius = 6.dp)
+                                        Text(
+                                            text = echoString(R.string.app_slogan),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.testTag("my_sounds_empty_slogan")
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

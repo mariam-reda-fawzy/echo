@@ -151,9 +151,11 @@ fun HomeScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = echoString(R.string.brand_subtitle),
+                            text = echoString(R.string.app_slogan),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.testTag("home_brand_slogan")
                         )
                     }
                 }

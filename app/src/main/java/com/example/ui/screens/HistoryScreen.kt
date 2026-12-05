@@ -54,6 +54,7 @@ import com.example.model.SoundCategory
 import com.example.ui.HistoryFilter
 import com.example.ui.components.CategoryIconBadge
 import com.example.ui.components.CustomSoundIconBadge
+import com.example.ui.components.EchoLogoMark
 import com.example.ui.components.SoundTypePill
 import com.example.util.LocalEchoLocale
 import com.example.util.LocaleHelper
@@ -307,7 +308,26 @@ fun HistoryScreen(
                                 textAlign = TextAlign.Center
                             )
                             if (selectedFilter is HistoryFilter.All) {
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        EchoLogoMark(size = 22.dp, cornerRadius = 6.dp)
+                                        Text(
+                                            text = echoString(R.string.app_slogan),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.testTag("history_empty_slogan")
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Button(
                                     onClick = onNavigateToHome,
                                     shape = RoundedCornerShape(14.dp),

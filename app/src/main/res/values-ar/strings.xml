@@ -1,7 +1,8 @@
 <resources>
     <string name="app_name">Echo</string>
-    <string name="app_tagline">وعيك بالأصوات، بكل وضوح</string>
-    <string name="brand_subtitle">رفيقك الذكي للأصوات</string>
+    <string name="app_slogan">لأن كل صوت مهم.</string>
+    <string name="app_tagline">لأن كل صوت مهم.</string>
+    <string name="brand_subtitle">لأن كل صوت مهم.</string>
 
     <!-- Greetings -->
     <string name="greeting_morning">صباح الخير</string>
@@ -259,6 +260,9 @@
     <string name="sensitivity_hint_high">تلتقط الأصوات الهادئة أو البعيدة بشكل أسرع.</string>
 
     <string name="settings_about_title">حول Echo</string>
+    <string name="settings_about_desc">مصمم لمنحك وعيًا هادئًا وواضحًا بالأصوات اليومية وأصوات الطوارئ من حولك.</string>
+    <string name="action_about_details">معلومات التطبيق وحول Echo</string>
+    <string name="about_dialog_mission">يساعد Echo الأشخاص الذين يعانون من صعوبات في السمع على ملاحظة الأصوات المهمة من حولهم عبر التعرف على الصوت محليًا على الهاتف مع تنبيهات مرئية وضوئية واهتزازية قابلة للتخصيص.</string>
     <string name="settings_version_label">الإصدار %1$s</string>
     <string name="settings_privacy_promise">الخصوصية أولًا: يتم الاستماع والتعرف على الأصوات مباشرة على هاتفك فقط، ولا يتم رفع أي صوت أبدًا.</string>
     <string name="settings_safety_note">تنبيه أمان: صُمم Echo لمساعدتك على ملاحظة الأصوات اليومية، ويُستخدم إلى جانب أجهزة إنذار الحريق وأنظمة الطوارئ المعتمدة وليس بديلًا عنها.</string>
