@@ -16,6 +16,7 @@ import com.example.model.CombinedAlertOptions
 import com.example.model.FlashSpeed
 import com.example.model.SoundAlertConfig
 import com.example.model.SoundCategory
+import com.example.ui.theme.ThemeMode
 import com.example.util.AppLanguage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -32,6 +33,7 @@ data class UserPreferences(
     val vibrationEnabled: Boolean = true,
     val notificationsEnabled: Boolean = true,
     val language: AppLanguage = AppLanguage.ENGLISH,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val visualAlertOverlayEnabled: Boolean = true,
     val alertCooldownSeconds: Int = DEFAULT_ALERT_COOLDOWN_SECONDS,
     // Global Alert Experience Preferences
@@ -70,6 +72,7 @@ class UserPreferencesRepository(private val context: Context) {
         val VIBRATION_ENABLED = booleanPreferencesKey("vibration_enabled")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
         val VISUAL_ALERT_OVERLAY_ENABLED = booleanPreferencesKey("visual_alert_overlay_enabled")
         val ALERT_COOLDOWN_SECONDS = intPreferencesKey("alert_cooldown_seconds")
 
@@ -123,6 +126,7 @@ class UserPreferencesRepository(private val context: Context) {
                 vibrationEnabled = prefs[Keys.VIBRATION_ENABLED] ?: true,
                 notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
                 language = AppLanguage.fromTag(prefs[Keys.APP_LANGUAGE]),
+                themeMode = ThemeMode.fromName(prefs[Keys.THEME_MODE]),
                 visualAlertOverlayEnabled = prefs[Keys.VISUAL_ALERT_OVERLAY_ENABLED] ?: true,
                 alertCooldownSeconds = (prefs[Keys.ALERT_COOLDOWN_SECONDS]
                     ?: UserPreferences.DEFAULT_ALERT_COOLDOWN_SECONDS)
@@ -209,6 +213,12 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setLanguage(language: AppLanguage) {
         context.soundAwareDataStore.edit { prefs ->
             prefs[Keys.APP_LANGUAGE] = language.tag
+        }
+    }
+
+    suspend fun setThemeMode(themeMode: ThemeMode) {
+        context.soundAwareDataStore.edit { prefs ->
+            prefs[Keys.THEME_MODE] = themeMode.name
         }
     }
 

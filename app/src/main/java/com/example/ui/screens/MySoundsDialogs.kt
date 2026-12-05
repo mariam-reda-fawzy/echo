@@ -37,8 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.audio.LiveCustomTestStatus
 import com.example.data.local.CustomSoundEntity
-import com.example.ui.theme.ActiveTeal
-import com.example.ui.theme.ActiveTealContainer
+import com.example.ui.theme.echoStatusColors
 import com.example.util.echoString
 import kotlin.math.roundToInt
 
@@ -93,10 +92,11 @@ fun TestCustomSoundDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
+                val statusColors = echoStatusColors()
                 Card(
                     shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (matched) ActiveTealContainer else MaterialTheme.colorScheme.surfaceVariant
+                        containerColor = if (matched) statusColors.successContainer else MaterialTheme.colorScheme.surfaceVariant
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -116,7 +116,7 @@ fun TestCustomSoundDialog(
                                 Icon(
                                     imageVector = if (matched) Icons.Rounded.CheckCircle else Icons.Rounded.Hearing,
                                     contentDescription = null,
-                                    tint = if (matched) ActiveTeal else MaterialTheme.colorScheme.primary,
+                                    tint = if (matched) statusColors.success else MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
@@ -126,14 +126,14 @@ fun TestCustomSoundDialog(
                                         echoString(R.string.test_sound_listening)
                                     },
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = if (matched) ActiveTeal else MaterialTheme.colorScheme.primary,
+                                    color = if (matched) statusColors.success else MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
                             Text(
                                 text = "$currentPct%",
                                 style = MaterialTheme.typography.titleLarge,
-                                color = if (matched) ActiveTeal else MaterialTheme.colorScheme.primary,
+                                color = if (matched) statusColors.success else MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -144,7 +144,7 @@ fun TestCustomSoundDialog(
                                 .fillMaxWidth()
                                 .height(10.dp)
                                 .clip(RoundedCornerShape(999.dp)),
-                            color = if (matched) ActiveTeal else MaterialTheme.colorScheme.primary,
+                            color = if (matched) statusColors.success else MaterialTheme.colorScheme.primary,
                             trackColor = MaterialTheme.colorScheme.surface
                         )
 

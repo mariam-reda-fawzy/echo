@@ -220,6 +220,12 @@
     <string name="language_arabic_native">العربية</string>
     <string name="feedback_language_updated">تم تغيير اللغة إلى العربية.</string>
 
+    <string name="settings_appearance_title">المظهر</string>
+    <string name="settings_appearance_desc">اختر الوضع الفاتح أو الوضع الداكن أو اتبع مظهر النظام تلقائيًا.</string>
+    <string name="theme_mode_light">فاتح</string>
+    <string name="theme_mode_dark">داكن</string>
+    <string name="theme_mode_system">النظام</string>
+
     <string name="settings_notifications_section">الإشعارات</string>
     <string name="settings_notifications_title">الإشعارات المرئية</string>
     <string name="settings_notifications_desc">عرض إشعار واضح باسم الصوت ووقته فور اكتشافه.</string>

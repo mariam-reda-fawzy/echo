@@ -76,8 +76,7 @@ import com.example.R
 import com.example.audio.custom.SampleRecordingState
 import com.example.data.local.CustomSoundEntity
 import com.example.ui.CustomSampleEditorState
-import com.example.ui.theme.ActiveTeal
-import com.example.ui.theme.ActiveTealContainer
+import com.example.ui.theme.echoStatusColors
 import com.example.util.LocalEchoLocale
 import com.example.util.LocaleHelper
 import com.example.util.echoString
@@ -447,9 +446,10 @@ fun AddCustomSoundScreen(
                         }
                         val secLabel = LocaleHelper.formatDurationSeconds(durationMs, echoLocale.language)
 
+                        val statusColors = echoStatusColors()
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = ActiveTealContainer,
+                            color = statusColors.successContainer,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("sample_ready_card")
@@ -469,20 +469,20 @@ fun AddCustomSoundScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.CheckCircle,
                                         contentDescription = null,
-                                        tint = ActiveTeal,
+                                        tint = statusColors.success,
                                         modifier = Modifier.size(24.dp)
                                     )
                                     Column {
                                         Text(
                                             text = echoString(R.string.sample_ready_title),
                                             style = MaterialTheme.typography.titleSmall,
-                                            color = ActiveTeal,
+                                            color = statusColors.success,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
                                             text = echoString(R.string.sample_ready_subtitle, sourceLabel, secLabel),
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            color = statusColors.onSuccessContainer
                                         )
                                     }
                                 }
@@ -491,8 +491,8 @@ fun AddCustomSoundScreen(
                                     onClick = { onPlayDraft(filePath) },
                                     enabled = !editorState.isPlayingPreview,
                                     shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.dp, ActiveTeal),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = ActiveTeal),
+                                    border = BorderStroke(1.dp, statusColors.success),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = statusColors.success),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                     modifier = Modifier.testTag("play_draft_sample_button")
                                 ) {
@@ -796,6 +796,7 @@ private fun GuidedStepCard(
     isComplete: Boolean,
     content: @Composable () -> Unit
 ) {
+    val statusColors = echoStatusColors()
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -803,7 +804,7 @@ private fun GuidedStepCard(
         border = BorderStroke(
             width = 1.dp,
             color = if (isComplete) {
-                ActiveTeal.copy(alpha = 0.35f)
+                statusColors.success.copy(alpha = 0.40f)
             } else {
                 MaterialTheme.colorScheme.outline
             }
@@ -822,7 +823,7 @@ private fun GuidedStepCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = if (isComplete) ActiveTealContainer else MaterialTheme.colorScheme.primaryContainer
+                    color = if (isComplete) statusColors.successContainer else MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -833,14 +834,14 @@ private fun GuidedStepCard(
                             Icon(
                                 imageVector = Icons.Rounded.CheckCircle,
                                 contentDescription = null,
-                                tint = ActiveTeal,
+                                tint = statusColors.success,
                                 modifier = Modifier.size(14.dp)
                             )
                         }
                         Text(
                             text = stepBadge,
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (isComplete) ActiveTeal else MaterialTheme.colorScheme.primary,
+                            color = if (isComplete) statusColors.onSuccessContainer else MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
                         )
                     }

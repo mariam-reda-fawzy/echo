@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -83,6 +84,7 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MySoundsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.SoundAwareTheme
+import com.example.ui.theme.ThemeMode
 import com.example.util.AppLanguage
 import com.example.util.EchoLocaleContext
 import com.example.util.LocalEchoLocale
@@ -154,7 +156,17 @@ fun SoundAwareApp(
     }
     val layoutDirection = if (language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 
-    SoundAwareTheme(isArabic = language == AppLanguage.ARABIC) {
+    val systemDark = isSystemInDarkTheme()
+    val useDarkTheme = when (uiState.preferences.themeMode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        ThemeMode.SYSTEM -> systemDark
+    }
+
+    SoundAwareTheme(
+        darkTheme = useDarkTheme,
+        isArabic = language == AppLanguage.ARABIC
+    ) {
         CompositionLocalProvider(
             LocalEchoLocale provides echoLocaleContext,
             LocalLayoutDirection provides layoutDirection
@@ -623,6 +635,7 @@ private fun EchoAppContent(
                                 capabilities = uiState.capabilities,
                                 totalHistoryCount = uiState.totalHistoryCount,
                                 hasNotificationPermission = hasNotificationPermission,
+                                onThemeModeSelected = viewModel::setThemeMode,
                                 onLanguageSelected = { newLanguage ->
                                     if (newLanguage != uiState.preferences.language) {
                                         viewModel.setLanguage(newLanguage)

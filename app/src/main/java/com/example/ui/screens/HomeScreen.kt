@@ -70,10 +70,8 @@ import com.example.ui.components.CustomSoundIconBadge
 import com.example.ui.components.EchoListeningVisualizer
 import com.example.ui.components.EchoLogoMark
 import com.example.ui.components.SoundTypePill
-import com.example.ui.theme.ActiveTeal
-import com.example.ui.theme.ActiveTealContainer
-import com.example.ui.theme.WarningAmber
-import com.example.ui.theme.WarningAmberContainer
+import com.example.ui.theme.EchoWaveViolet
+import com.example.ui.theme.echoStatusColors
 import com.example.util.LocalEchoLocale
 import com.example.util.LocaleHelper
 import com.example.util.echoString
@@ -358,10 +356,11 @@ private fun ListeningStatusBadge(
     listeningState: ListeningState,
     modifier: Modifier = Modifier
 ) {
+    val statusColors = echoStatusColors()
     val (bgColor, tintColor, icon, label) = when (listeningState) {
         is ListeningState.Listening -> StatusBadgeStyle(
-            bgColor = ActiveTealContainer,
-            tintColor = ActiveTeal,
+            bgColor = statusColors.successContainer,
+            tintColor = statusColors.success,
             icon = Icons.Rounded.CheckCircle,
             label = echoString(R.string.status_listening)
         )
@@ -480,10 +479,11 @@ private fun MonitoredSoundsCard(
             }
 
             if (totalActive == 0) {
+                val statusColors = echoStatusColors()
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = WarningAmberContainer,
-                    border = BorderStroke(1.dp, WarningAmber.copy(alpha = 0.25f)),
+                    color = statusColors.warningContainer,
+                    border = BorderStroke(1.dp, statusColors.warning.copy(alpha = 0.30f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -494,19 +494,19 @@ private fun MonitoredSoundsCard(
                         Icon(
                             imageVector = Icons.Rounded.WarningAmber,
                             contentDescription = null,
-                            tint = WarningAmber
+                            tint = statusColors.warning
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = echoString(R.string.home_no_sounds_warning_title),
                                 style = MaterialTheme.typography.titleSmall,
-                                color = WarningAmber,
+                                color = statusColors.warning,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = echoString(R.string.home_no_sounds_warning_body),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = statusColors.onWarningContainer
                             )
                         }
                     }

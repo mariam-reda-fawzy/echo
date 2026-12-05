@@ -22,14 +22,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
@@ -68,10 +72,8 @@ import com.example.R
 import com.example.alert.AlertCapabilitiesSnapshot
 import com.example.data.repository.UserPreferences
 import com.example.ui.components.EchoLogoMark
-import com.example.ui.theme.ActiveTeal
-import com.example.ui.theme.ActiveTealContainer
-import com.example.ui.theme.WarningAmber
-import com.example.ui.theme.WarningAmberContainer
+import com.example.ui.theme.ThemeMode
+import com.example.ui.theme.echoStatusColors
 import com.example.util.AppLanguage
 import com.example.util.echoString
 
@@ -82,6 +84,7 @@ fun SettingsScreen(
     capabilities: AlertCapabilitiesSnapshot,
     totalHistoryCount: Int,
     hasNotificationPermission: Boolean,
+    onThemeModeSelected: (ThemeMode) -> Unit,
     onLanguageSelected: (AppLanguage) -> Unit,
     onOpenCustomizeAlerts: () -> Unit,
     onOpenFullScreenIntentSettings: () -> Unit,
@@ -178,7 +181,53 @@ fun SettingsScreen(
                 )
             }
 
-            // 1. Language Section (English & Arabic with instant RTL switching)
+            // 1. Appearance Section (Light Mode, Dark Mode, System Default)
+            SettingsSectionCard(
+                title = echoString(R.string.settings_appearance_title),
+                icon = Icons.Rounded.Palette,
+                modifier = Modifier.testTag("settings_appearance_card")
+            ) {
+                Text(
+                    text = echoString(R.string.settings_appearance_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ThemeModeOptionCard(
+                        label = echoString(R.string.theme_mode_light),
+                        icon = Icons.Rounded.LightMode,
+                        selected = preferences.themeMode == ThemeMode.LIGHT,
+                        onClick = { onThemeModeSelected(ThemeMode.LIGHT) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("theme_mode_light")
+                    )
+                    ThemeModeOptionCard(
+                        label = echoString(R.string.theme_mode_dark),
+                        icon = Icons.Rounded.DarkMode,
+                        selected = preferences.themeMode == ThemeMode.DARK,
+                        onClick = { onThemeModeSelected(ThemeMode.DARK) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("theme_mode_dark")
+                    )
+                    ThemeModeOptionCard(
+                        label = echoString(R.string.theme_mode_system),
+                        icon = Icons.Rounded.BrightnessAuto,
+                        selected = preferences.themeMode == ThemeMode.SYSTEM,
+                        onClick = { onThemeModeSelected(ThemeMode.SYSTEM) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("theme_mode_system")
+                    )
+                }
+            }
+
+            // 1B. Language Section (English & Arabic with instant RTL switching)
             SettingsSectionCard(
                 title = echoString(R.string.settings_language_title),
                 icon = Icons.Rounded.Language
@@ -306,10 +355,11 @@ fun SettingsScreen(
                 }
 
                 if (capabilities.isDoNotDisturbActive) {
+                    val statusColors = echoStatusColors()
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = WarningAmberContainer,
-                        border = BorderStroke(1.dp, WarningAmber.copy(alpha = 0.30f)),
+                        color = statusColors.warningContainer,
+                        border = BorderStroke(1.dp, statusColors.warning.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -319,13 +369,13 @@ fun SettingsScreen(
                             Text(
                                 text = echoString(R.string.status_dnd_active_title),
                                 style = MaterialTheme.typography.titleSmall,
-                                color = WarningAmber,
+                                color = statusColors.warning,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = echoString(R.string.status_dnd_active_body),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = statusColors.onWarningContainer
                             )
                         }
                     }
@@ -801,14 +851,74 @@ private fun SettingsSwitchRow(
 }
 
 @Composable
+private fun ThemeModeOptionCard(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.RadioButton, onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        },
+        border = BorderStroke(
+            width = if (selected) 1.8.dp else 1.dp,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outline
+            }
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.size(22.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
 private fun CapabilityStatusChip(
     icon: ImageVector,
     label: String,
     isReady: Boolean
 ) {
+    val statusColors = echoStatusColors()
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = if (isReady) ActiveTealContainer else WarningAmberContainer
+        color = if (isReady) statusColors.successContainer else statusColors.warningContainer
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -818,13 +928,13 @@ private fun CapabilityStatusChip(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (isReady) ActiveTeal else WarningAmber,
+                tint = if (isReady) statusColors.success else statusColors.warning,
                 modifier = Modifier.size(14.dp)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (isReady) ActiveTeal else WarningAmber,
+                color = if (isReady) statusColors.onSuccessContainer else statusColors.onWarningContainer,
                 fontWeight = FontWeight.SemiBold
             )
         }

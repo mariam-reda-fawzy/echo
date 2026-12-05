@@ -220,6 +220,12 @@
     <string name="language_arabic_native">العربية</string>
     <string name="feedback_language_updated">Language updated to English.</string>
 
+    <string name="settings_appearance_title">Appearance</string>
+    <string name="settings_appearance_desc">Choose Light Mode, Dark Mode, or match your phone\'s system theme.</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_dark">Dark</string>
+    <string name="theme_mode_system">System</string>
+
     <string name="settings_notifications_section">Notifications</string>
     <string name="settings_notifications_title">Visual notifications</string>
     <string name="settings_notifications_desc">Show a clear notification with the sound name and time whenever a sound is detected.</string>

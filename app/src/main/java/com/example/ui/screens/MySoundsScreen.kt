@@ -80,12 +80,7 @@ import com.example.model.SoundCategory
 import com.example.ui.components.CategoryIconBadge
 import com.example.ui.components.CustomSoundIconBadge
 import com.example.ui.components.SoundTypePill
-import com.example.ui.theme.ActiveTeal
-import com.example.ui.theme.ActiveTealContainer
-import com.example.ui.theme.AlertRed
-import com.example.ui.theme.AlertRedContainer
-import com.example.ui.theme.WarningAmber
-import com.example.ui.theme.WarningAmberContainer
+import com.example.ui.theme.echoStatusColors
 import com.example.util.LocalEchoLocale
 import com.example.util.LocaleHelper
 import com.example.util.echoString
@@ -544,9 +539,10 @@ private fun PredefinedSoundCard(
                             modifier = Modifier.weight(1f, fill = false)
                         )
                         if (category.isHighPriority) {
+                            val statusColors = echoStatusColors()
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = AlertRedContainer
+                                color = statusColors.urgentContainer
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -556,13 +552,13 @@ private fun PredefinedSoundCard(
                                     Icon(
                                         imageVector = Icons.Rounded.PriorityHigh,
                                         contentDescription = null,
-                                        tint = AlertRed,
+                                        tint = statusColors.urgent,
                                         modifier = Modifier.size(11.dp)
                                     )
                                     Text(
                                         text = echoString(R.string.badge_urgent),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = AlertRed,
+                                        color = statusColors.urgent,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -707,9 +703,10 @@ private fun CustomSoundCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        val statusColors = echoStatusColors()
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (readyForDetection) ActiveTealContainer else WarningAmberContainer
+                            color = if (readyForDetection) statusColors.successContainer else statusColors.warningContainer
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -723,7 +720,7 @@ private fun CustomSoundCard(
                                         Icons.Rounded.WarningAmber
                                     },
                                     contentDescription = null,
-                                    tint = if (readyForDetection) ActiveTeal else WarningAmber,
+                                    tint = if (readyForDetection) statusColors.success else statusColors.warning,
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
@@ -733,7 +730,7 @@ private fun CustomSoundCard(
                                         echoString(R.string.custom_sound_not_ready)
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (readyForDetection) ActiveTeal else WarningAmber,
+                                    color = if (readyForDetection) statusColors.onSuccessContainer else statusColors.onWarningContainer,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }

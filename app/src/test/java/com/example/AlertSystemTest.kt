@@ -17,14 +17,17 @@ import com.example.alert.FullScreenAlertPayload
 import com.example.data.local.CustomSoundEntity
 import com.example.data.local.SoundAwareDatabase
 import com.example.data.repository.UserPreferences
+import com.example.data.repository.UserPreferencesRepository
 import com.example.model.AlertPriority
 import com.example.model.AlertStyle
 import com.example.model.CombinedAlertOptions
 import com.example.model.FlashSpeed
 import com.example.model.SoundAlertConfig
 import com.example.model.SoundCategory
+import com.example.ui.theme.ThemeMode
 import com.example.util.AppLanguage
 import com.example.util.LocaleHelper
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -317,5 +320,40 @@ class AlertSystemTest {
         val capabilities = AlertCapabilities.inspect(baseContext)
         // Ensures capabilities query does not crash on emulator/Robolectric
         assertNotNull(capabilities)
+    }
+
+    @Test
+    fun `themeMode maps cleanly, persists in preferences, and has EN and AR strings`() = runBlocking {
+        assertEquals(ThemeMode.SYSTEM, UserPreferences().themeMode)
+        assertEquals(ThemeMode.LIGHT, ThemeMode.fromName("LIGHT"))
+        assertEquals(ThemeMode.DARK, ThemeMode.fromName("DARK"))
+        assertEquals(ThemeMode.SYSTEM, ThemeMode.fromName("UNKNOWN"))
+        assertEquals(ThemeMode.SYSTEM, ThemeMode.fromName(null))
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = UserPreferencesRepository(context)
+
+        repo.setThemeMode(ThemeMode.DARK)
+        assertEquals(ThemeMode.DARK, repo.userPreferencesFlow.first().themeMode)
+
+        repo.setThemeMode(ThemeMode.LIGHT)
+        assertEquals(ThemeMode.LIGHT, repo.userPreferencesFlow.first().themeMode)
+
+        repo.setThemeMode(ThemeMode.SYSTEM)
+        assertEquals(ThemeMode.SYSTEM, repo.userPreferencesFlow.first().themeMode)
+
+        val enContext = LocaleHelper.createLocalizedContext(context, AppLanguage.ENGLISH)
+        val arContext = LocaleHelper.createLocalizedContext(context, AppLanguage.ARABIC)
+
+        listOf(
+            R.string.settings_appearance_title,
+            R.string.settings_appearance_desc,
+            R.string.theme_mode_light,
+            R.string.theme_mode_dark,
+            R.string.theme_mode_system
+        ).forEach { resId ->
+            assertTrue(enContext.getString(resId).isNotBlank())
+            assertTrue(arContext.getString(resId).isNotBlank())
+        }
     }
 }

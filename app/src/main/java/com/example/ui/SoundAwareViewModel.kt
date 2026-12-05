@@ -28,6 +28,7 @@ import com.example.model.CombinedAlertOptions
 import com.example.model.FlashSpeed
 import com.example.model.SoundAlertConfig
 import com.example.model.SoundCategory
+import com.example.ui.theme.ThemeMode
 import com.example.util.AppLanguage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -238,6 +239,12 @@ class SoundAwareViewModel(
         alertManager.setLanguage(language)
         viewModelScope.launch {
             preferencesRepository.setLanguage(language)
+        }
+    }
+
+    fun setThemeMode(themeMode: ThemeMode) {
+        viewModelScope.launch {
+            preferencesRepository.setThemeMode(themeMode)
         }
     }
 

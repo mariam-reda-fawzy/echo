@@ -83,8 +83,7 @@ import com.example.model.FlashSpeed
 import com.example.ui.components.EchoLogoMark
 import com.example.ui.theme.EchoObsidian
 import com.example.ui.theme.EchoWaveViolet
-import com.example.ui.theme.WarningAmber
-import com.example.ui.theme.WarningAmberContainer
+import com.example.ui.theme.echoStatusColors
 import com.example.util.echoString
 
 private enum class PendingConsentAction {
@@ -715,10 +714,11 @@ private fun FullScreenStyleDetails(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (!canUseFullScreenIntent) {
+            val statusColors = echoStatusColors()
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = WarningAmberContainer,
-                border = BorderStroke(1.dp, WarningAmber.copy(alpha = 0.35f)),
+                color = statusColors.warningContainer,
+                border = BorderStroke(1.dp, statusColors.warning.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -732,29 +732,29 @@ private fun FullScreenStyleDetails(
                         Icon(
                             imageVector = Icons.Rounded.WarningAmber,
                             contentDescription = null,
-                            tint = WarningAmber,
+                            tint = statusColors.warning,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
                             text = echoString(R.string.status_fullscreen_blocked_title),
                             style = MaterialTheme.typography.titleSmall,
-                            color = WarningAmber,
+                            color = statusColors.warning,
                             fontWeight = FontWeight.Bold
                         )
                     }
                     Text(
                         text = echoString(R.string.status_fullscreen_blocked_body),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = statusColors.onWarningContainer
                     )
                     OutlinedButton(
                         onClick = onOpenSystemSettings,
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, WarningAmber)
+                        border = BorderStroke(1.dp, statusColors.warning)
                     ) {
                         Text(
                             text = echoString(R.string.action_allow_fullscreen_system),
-                            color = WarningAmber
+                            color = statusColors.warning
                         )
                     }
                 }
@@ -829,12 +829,13 @@ private fun FlashingStyleDetails(
     onDurationSelected: (Int) -> Unit,
     onSpeedSelected: (FlashSpeed) -> Unit
 ) {
+    val statusColors = echoStatusColors()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Mandatory photosensitive safety warning card
         Surface(
             shape = RoundedCornerShape(14.dp),
-            color = WarningAmberContainer,
-            border = BorderStroke(1.dp, WarningAmber.copy(alpha = 0.35f)),
+            color = statusColors.warningContainer,
+            border = BorderStroke(1.dp, statusColors.warning.copy(alpha = 0.35f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("photosensitive_warning_banner")
@@ -847,20 +848,20 @@ private fun FlashingStyleDetails(
                 Icon(
                     imageVector = Icons.Rounded.WarningAmber,
                     contentDescription = null,
-                    tint = WarningAmber,
+                    tint = statusColors.warning,
                     modifier = Modifier.size(20.dp)
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = echoString(R.string.photosensitive_warning_title),
                         style = MaterialTheme.typography.titleSmall,
-                        color = WarningAmber,
+                        color = statusColors.warning,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = echoString(R.string.photosensitive_warning_body),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = statusColors.onWarningContainer
                     )
                 }
             }

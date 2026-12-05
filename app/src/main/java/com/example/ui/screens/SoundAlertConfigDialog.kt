@@ -52,8 +52,7 @@ import com.example.alert.AlertCapabilitiesSnapshot
 import com.example.model.AlertPriority
 import com.example.model.AlertStyle
 import com.example.model.SoundAlertConfig
-import com.example.ui.theme.WarningAmber
-import com.example.ui.theme.WarningAmberContainer
+import com.example.ui.theme.echoStatusColors
 import com.example.util.echoString
 
 private enum class SoundConfigPendingAction {
@@ -353,10 +352,11 @@ fun SoundAlertConfigDialog(
                     }
 
                     if (flashlightEnabled || style == AlertStyle.FLASHING_LIGHT) {
+                        val statusColors = echoStatusColors()
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = WarningAmberContainer,
-                            border = BorderStroke(1.dp, WarningAmber.copy(alpha = 0.3f))
+                            color = statusColors.warningContainer,
+                            border = BorderStroke(1.dp, statusColors.warning.copy(alpha = 0.35f))
                         ) {
                             Row(
                                 modifier = Modifier.padding(10.dp),
@@ -366,13 +366,13 @@ fun SoundAlertConfigDialog(
                                 Icon(
                                     imageVector = Icons.Rounded.WarningAmber,
                                     contentDescription = null,
-                                    tint = WarningAmber,
+                                    tint = statusColors.warning,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
                                     text = echoString(R.string.photosensitive_warning_body),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = statusColors.onWarningContainer
                                 )
                             }
                         }

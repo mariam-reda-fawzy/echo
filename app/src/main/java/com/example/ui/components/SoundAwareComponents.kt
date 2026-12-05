@@ -107,6 +107,7 @@ fun EchoLogoMark(
         modifier = modifier.size(size),
         shape = RoundedCornerShape(cornerRadius),
         color = EchoObsidian,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
         shadowElevation = 2.dp
     ) {
         Box(
