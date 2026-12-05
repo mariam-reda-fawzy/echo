@@ -22,8 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.History
@@ -95,7 +97,11 @@ fun HomeScreen(
     onNavigateToHistory: () -> Unit,
     modifier: Modifier = Modifier,
     onSnoozeAlert: (String) -> Unit = {},
-    onStopFlashlight: () -> Unit = {}
+    onStopFlashlight: () -> Unit = {},
+    onOpenFullScreenIntentSettings: () -> Unit = {},
+    onOpenNotificationSettings: () -> Unit = {},
+    onOpenBatterySettings: () -> Unit = {},
+    onOpenOverlaySettings: () -> Unit = {}
 ) {
     val monitoring = uiState.monitoring
     val isListening = monitoring.listeningState is ListeningState.Listening
@@ -191,6 +197,27 @@ fun HomeScreen(
                 )
             }
 
+            // 4B. Background & Lock-Screen Alert Readiness Checklist (shown when permissions/battery limit background alerts)
+            val capabilities = uiState.capabilities
+            val needOverlayForUnlockedFullScreen =
+                uiState.preferences.fullScreenAlertEnabled && !capabilities.canDisplayOverOtherApps
+            if (!capabilities.canUseFullScreenIntent ||
+                !capabilities.canPostNotifications ||
+                !capabilities.isIgnoringBatteryOptimizations ||
+                needOverlayForUnlockedFullScreen
+            ) {
+                BackgroundAlertReadinessCard(
+                    canUseFullScreenIntent = capabilities.canUseFullScreenIntent,
+                    canPostNotifications = capabilities.canPostNotifications,
+                    isIgnoringBatteryOptimizations = capabilities.isIgnoringBatteryOptimizations,
+                    needOverlayPermission = needOverlayForUnlockedFullScreen,
+                    onOpenFullScreenIntentSettings = onOpenFullScreenIntentSettings,
+                    onOpenNotificationSettings = onOpenNotificationSettings,
+                    onOpenBatterySettings = onOpenBatterySettings,
+                    onOpenOverlaySettings = onOpenOverlaySettings
+                )
+            }
+
             // 5. Primary Listening Status & Control Card
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -272,6 +299,14 @@ fun HomeScreen(
                                     )
                                 }
                             }
+
+                            Text(
+                                text = echoString(R.string.home_background_active_banner),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.testTag("home_background_active_banner")
+                            )
                         }
                     }
 
@@ -916,3 +951,132 @@ private data class StatusBadgeStyle(
     val icon: ImageVector,
     val label: String
 )
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BackgroundAlertReadinessCard(
+    canUseFullScreenIntent: Boolean,
+    canPostNotifications: Boolean,
+    isIgnoringBatteryOptimizations: Boolean,
+    needOverlayPermission: Boolean,
+    onOpenFullScreenIntentSettings: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+    onOpenBatterySettings: () -> Unit,
+    onOpenOverlaySettings: () -> Unit
+) {
+    val statusColors = echoStatusColors()
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_background_readiness_card"),
+        shape = RoundedCornerShape(22.dp),
+        color = statusColors.warningContainer,
+        border = BorderStroke(1.dp, statusColors.warning.copy(alpha = 0.35f))
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.WarningAmber,
+                    contentDescription = null,
+                    tint = statusColors.warning,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = echoString(R.string.home_setup_checklist_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = statusColors.onWarningContainer,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Text(
+                text = echoString(R.string.home_setup_checklist_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = statusColors.onWarningContainer
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (needOverlayPermission) {
+                    OutlinedButton(
+                        onClick = onOpenOverlaySettings,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, statusColors.warning),
+                        modifier = Modifier.testTag("home_fix_overlay_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Fullscreen,
+                            contentDescription = null,
+                            tint = statusColors.onWarningContainer,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = echoString(R.string.action_allow_overlay_apps),
+                            color = statusColors.onWarningContainer
+                        )
+                    }
+                }
+                if (!canUseFullScreenIntent) {
+                    OutlinedButton(
+                        onClick = onOpenFullScreenIntentSettings,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, statusColors.warning),
+                        modifier = Modifier.testTag("home_fix_fullscreen_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Fullscreen,
+                            contentDescription = null,
+                            tint = statusColors.onWarningContainer,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = echoString(R.string.action_allow_fullscreen_system),
+                            color = statusColors.onWarningContainer
+                        )
+                    }
+                }
+                if (!canPostNotifications) {
+                    OutlinedButton(
+                        onClick = onOpenNotificationSettings,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, statusColors.warning),
+                        modifier = Modifier.testTag("home_fix_notifications_button")
+                    ) {
+                        Text(
+                            text = echoString(R.string.action_open_notification_settings),
+                            color = statusColors.onWarningContainer
+                        )
+                    }
+                }
+                if (!isIgnoringBatteryOptimizations) {
+                    OutlinedButton(
+                        onClick = onOpenBatterySettings,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, statusColors.warning),
+                        modifier = Modifier.testTag("home_fix_battery_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.BatteryChargingFull,
+                            contentDescription = null,
+                            tint = statusColors.onWarningContainer,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = echoString(R.string.action_open_battery_settings),
+                            color = statusColors.onWarningContainer
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

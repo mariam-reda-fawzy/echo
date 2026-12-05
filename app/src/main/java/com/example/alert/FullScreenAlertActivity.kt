@@ -1,11 +1,14 @@
 package com.example.alert
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -91,6 +94,7 @@ import kotlinx.coroutines.delay
 class FullScreenAlertActivity : ComponentActivity() {
 
     private var initialPayload: FullScreenAlertPayload? = null
+    private var wakeupLock: PowerManager.WakeLock? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -118,15 +122,24 @@ class FullScreenAlertActivity : ComponentActivity() {
             }
             val layoutDirection = if (language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 
-            // Auto-close when alert is dismissed from notification or elsewhere
-            LaunchedEffect(busPayload) {
-                if (busPayload == null && initialPayload == null) {
-                    finish()
+            // Close immediately when alert is dismissed/snoozed from notification or monitoring stop
+            LaunchedEffect(Unit) {
+                AlertSessionBus.actions.collect { action ->
+                    if (action is AlertSessionAction.Dismiss || action is AlertSessionAction.Snooze) {
+                        initialPayload = null
+                        finishAndRemoveTaskSafe()
+                    }
                 }
             }
 
             // Respect configured finite alert duration if > 0 (0 = keep visible until dismissed)
             val current = activePayload
+
+            // Stop alert effects and return to previous app cleanly on system Back
+            BackHandler(enabled = current != null) {
+                current?.let { handleDismiss(app, it) }
+            }
+
             if (current != null && current.durationSeconds > 0) {
                 LaunchedEffect(current.alertId, current.durationSeconds) {
                     delay(current.durationSeconds * 1000L)
@@ -161,11 +174,18 @@ class FullScreenAlertActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        configureLockScreenBehavior()
         initialPayload = parseIntentPayload(intent)
         initialPayload?.let { AlertSessionBus.publishFullScreenAlert(it) }
     }
 
+    override fun onDestroy() {
+        releaseWakeupLock()
+        super.onDestroy()
+    }
+
     private fun handleDismiss(app: SoundAwareApplication, payload: FullScreenAlertPayload) {
+        initialPayload = null
         app.alertManager.stopAllAlertEffects(payload.notificationId)
         AlertSessionBus.emitAction(
             AlertSessionAction.Dismiss(
@@ -173,10 +193,11 @@ class FullScreenAlertActivity : ComponentActivity() {
                 notificationId = payload.notificationId
             )
         )
-        finish()
+        finishAndRemoveTaskSafe()
     }
 
     private fun handleSnooze(app: SoundAwareApplication, payload: FullScreenAlertPayload) {
+        initialPayload = null
         app.alertManager.stopAllAlertEffects(payload.notificationId)
         AlertSessionBus.emitAction(
             AlertSessionAction.Snooze(
@@ -185,9 +206,15 @@ class FullScreenAlertActivity : ComponentActivity() {
                 snoozeMillis = SoundAlertConfig.SNOOZE_DURATION_MILLIS
             )
         )
-        finish()
+        finishAndRemoveTaskSafe()
     }
 
+    private fun finishAndRemoveTaskSafe() {
+        releaseWakeupLock()
+        runCatching { finishAndRemoveTask() }.onFailure { finish() }
+    }
+
+    @SuppressLint("WakelockTimeout")
     private fun configureLockScreenBehavior() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
@@ -201,6 +228,32 @@ class FullScreenAlertActivity : ComponentActivity() {
             )
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        // Belt-and-suspenders screen wakeup for OEM devices when screen is currently off
+        runCatching {
+            val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            if (!powerManager.isInteractive) {
+                releaseWakeupLock()
+                @Suppress("DEPRECATION")
+                wakeupLock = powerManager.newWakeLock(
+                    PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                    "Echo:FullScreenAlertWakeup"
+                ).apply {
+                    setReferenceCounted(false)
+                    acquire(3_000L)
+                }
+            }
+        }
+    }
+
+    private fun releaseWakeupLock() {
+        runCatching {
+            val lock = wakeupLock
+            if (lock != null && lock.isHeld) {
+                lock.release()
+            }
+        }
+        wakeupLock = null
     }
 
     private fun parseIntentPayload(intent: Intent?): FullScreenAlertPayload? {

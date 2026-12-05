@@ -10,9 +10,13 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Required on Android 14+ (API 34+) for user-enabled full-screen sound alarms -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Optional user-granted "Display over other apps" access so Echo can launch FullScreenAlertActivity over active apps on an unlocked screen (official Android 10+ BAL exemption) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Required to keep audio recognition active via a microphone foreground service -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Required to prevent CPU sleep during background monitoring and wake screen for alerts -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Fallback only: used if YAMNet .tflite model needs to be fetched to local cache -->
     <uses-permission android:name="android.permission.INTERNET" />
 
@@ -48,15 +52,17 @@
             android:name=".alert.FullScreenAlertActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:launchMode="singleTop"
+            android:launchMode="singleInstance"
             android:showWhenLocked="true"
+            android:taskAffinity=""
             android:theme="@style/Theme.MyApplication"
             android:turnScreenOn="true" />
 
         <service
             android:name=".service.SoundMonitoringService"
             android:exported="false"
-            android:foregroundServiceType="microphone" />
+            android:foregroundServiceType="microphone"
+            android:stopWithTask="false" />
 
         <receiver
             android:name=".alert.NotificationDismissReceiver"

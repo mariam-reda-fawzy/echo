@@ -20,6 +20,7 @@ import com.example.ui.theme.ThemeMode
 import com.example.util.AppLanguage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -43,9 +44,10 @@ data class UserPreferences(
     val flashDurationSeconds: Int = DEFAULT_FLASH_DURATION_SECONDS,
     val flashSpeed: FlashSpeed = FlashSpeed.MODERATE,
     val fullScreenAlertEnabled: Boolean = true,
-    val fullScreenConsentGranted: Boolean = false,
+    val fullScreenConsentGranted: Boolean = true,
     val fullScreenDurationSeconds: Int = DEFAULT_FULL_SCREEN_DURATION_SECONDS,
     val fullScreenSnoozeEnabled: Boolean = true,
+    val isMonitoringActive: Boolean = false,
     val combinedOptions: CombinedAlertOptions = CombinedAlertOptions(),
     val categoryAlertConfigs: Map<String, SoundAlertConfig> = SoundAlertConfig.defaultCategoryConfigs()
 ) {
@@ -89,6 +91,7 @@ class UserPreferencesRepository(private val context: Context) {
         val COMBINED_FLASHLIGHT = booleanPreferencesKey("combined_flashlight")
         val COMBINED_VIBRATION = booleanPreferencesKey("combined_vibration")
         val COMBINED_NOTIFICATION = booleanPreferencesKey("combined_notification")
+        val MONITORING_ACTIVE = booleanPreferencesKey("monitoring_active")
     }
 
     private fun categoryConfigKey(categoryId: String) =
@@ -144,11 +147,12 @@ class UserPreferencesRepository(private val context: Context) {
                     ),
                 flashSpeed = FlashSpeed.fromName(prefs[Keys.FLASH_SPEED]),
                 fullScreenAlertEnabled = prefs[Keys.FULL_SCREEN_ALERT_ENABLED] ?: true,
-                fullScreenConsentGranted = prefs[Keys.FULL_SCREEN_CONSENT_GRANTED] ?: false,
+                fullScreenConsentGranted = prefs[Keys.FULL_SCREEN_CONSENT_GRANTED] ?: true,
                 fullScreenDurationSeconds = (prefs[Keys.FULL_SCREEN_DURATION_SECONDS]
                     ?: UserPreferences.DEFAULT_FULL_SCREEN_DURATION_SECONDS)
                     .coerceIn(0, 60),
                 fullScreenSnoozeEnabled = prefs[Keys.FULL_SCREEN_SNOOZE_ENABLED] ?: true,
+                isMonitoringActive = prefs[Keys.MONITORING_ACTIVE] ?: false,
                 combinedOptions = CombinedAlertOptions(
                     fullScreen = prefs[Keys.COMBINED_FULL_SCREEN] ?: true,
                     flashlight = prefs[Keys.COMBINED_FLASHLIGHT] ?: true,
@@ -284,5 +288,15 @@ class UserPreferencesRepository(private val context: Context) {
         context.soundAwareDataStore.edit { prefs ->
             prefs[categoryConfigKey(categoryId)] = config.serialize()
         }
+    }
+
+    suspend fun setMonitoringActive(active: Boolean) {
+        context.soundAwareDataStore.edit { prefs ->
+            prefs[Keys.MONITORING_ACTIVE] = active
+        }
+    }
+
+    suspend fun isMonitoringActiveOnce(): Boolean {
+        return userPreferencesFlow.first().isMonitoringActive
     }
 }

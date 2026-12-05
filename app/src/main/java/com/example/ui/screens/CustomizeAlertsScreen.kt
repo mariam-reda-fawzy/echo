@@ -388,9 +388,11 @@ fun CustomizeAlertsScreen(
                             durationSeconds = fullScreenDuration,
                             snoozeEnabled = snoozeEnabled,
                             canUseFullScreenIntent = capabilities.canUseFullScreenIntent,
+                            canDisplayOverOtherApps = capabilities.canDisplayOverOtherApps,
                             onDurationSelected = { fullScreenDuration = it },
                             onSnoozeToggle = { snoozeEnabled = it },
-                            onOpenSystemSettings = { AlertCapabilities.openFullScreenIntentSettings(context) }
+                            onOpenSystemSettings = { AlertCapabilities.openFullScreenIntentSettings(context) },
+                            onOpenOverlaySettings = { AlertCapabilities.openOverlayPermissionSettings(context) }
                         )
                     }
 
@@ -508,9 +510,11 @@ fun CustomizeAlertsScreen(
                                     durationSeconds = fullScreenDuration,
                                     snoozeEnabled = snoozeEnabled,
                                     canUseFullScreenIntent = capabilities.canUseFullScreenIntent,
+                                    canDisplayOverOtherApps = capabilities.canDisplayOverOtherApps,
                                     onDurationSelected = { fullScreenDuration = it },
                                     onSnoozeToggle = { snoozeEnabled = it },
-                                    onOpenSystemSettings = { AlertCapabilities.openFullScreenIntentSettings(context) }
+                                    onOpenSystemSettings = { AlertCapabilities.openFullScreenIntentSettings(context) },
+                                    onOpenOverlaySettings = { AlertCapabilities.openOverlayPermissionSettings(context) }
                                 )
                             }
                         }
@@ -708,11 +712,61 @@ private fun FullScreenStyleDetails(
     durationSeconds: Int,
     snoozeEnabled: Boolean,
     canUseFullScreenIntent: Boolean,
+    canDisplayOverOtherApps: Boolean,
     onDurationSelected: (Int) -> Unit,
     onSnoozeToggle: (Boolean) -> Unit,
-    onOpenSystemSettings: () -> Unit
+    onOpenSystemSettings: () -> Unit,
+    onOpenOverlaySettings: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!canDisplayOverOtherApps) {
+            val statusColors = echoStatusColors()
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = statusColors.warningContainer,
+                border = BorderStroke(1.dp, statusColors.warning.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WarningAmber,
+                            contentDescription = null,
+                            tint = statusColors.warning,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = echoString(R.string.status_overlay_blocked_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = statusColors.warning,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        text = echoString(R.string.status_overlay_blocked_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = statusColors.onWarningContainer
+                    )
+                    OutlinedButton(
+                        onClick = onOpenOverlaySettings,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, statusColors.warning)
+                    ) {
+                        Text(
+                            text = echoString(R.string.action_allow_overlay_apps),
+                            color = statusColors.warning
+                        )
+                    }
+                }
+            }
+        }
+
         if (!canUseFullScreenIntent) {
             val statusColors = echoStatusColors()
             Surface(

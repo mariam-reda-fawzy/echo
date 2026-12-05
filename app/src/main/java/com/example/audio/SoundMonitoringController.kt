@@ -98,7 +98,7 @@ class SoundMonitoringController(
     private var wasListeningBeforeExternalRecord: Boolean = false
 
     @Volatile
-    private var isAppInForeground: Boolean = true
+    private var isAppInForeground: Boolean = false
 
     private val lastAlertTimestampByCategory = ConcurrentHashMap<String, Long>()
     private val snoozedUntilBySoundKey = ConcurrentHashMap<String, Long>()
@@ -130,6 +130,7 @@ class SoundMonitoringController(
             }
 
             override fun onError(title: String, message: String, resolutionHint: String) {
+                scope.launch { preferencesRepository.setMonitoringActive(false) }
                 stopServiceIfRunning()
                 _state.update {
                     it.copy(
@@ -194,6 +195,7 @@ class SoundMonitoringController(
 
     fun startMonitoringWithService() {
         startedEngineSpecificallyForTest = false
+        scope.launch { preferencesRepository.setMonitoringActive(true) }
         val intent = Intent(context, SoundMonitoringService::class.java).apply {
             action = SoundMonitoringService.ACTION_START_MONITORING
         }
@@ -207,9 +209,19 @@ class SoundMonitoringController(
     fun stopMonitoringWithService() {
         startedEngineSpecificallyForTest = false
         activeTestSoundId = null
+        scope.launch { preferencesRepository.setMonitoringActive(false) }
         alertManager.stopAllAlertEffects()
         stopEngineInternal()
         stopServiceIfRunning()
+    }
+
+    fun handleServiceStopCommand() {
+        startedEngineSpecificallyForTest = false
+        activeTestSoundId = null
+        scope.launch { preferencesRepository.setMonitoringActive(false) }
+        alertManager.stopAllAlertEffects()
+        stopEngineInternal()
+        _state.update { it.copy(activeAlert = null) }
     }
 
     fun pauseMonitoringForSampleRecording() {
@@ -304,10 +316,12 @@ class SoundMonitoringController(
                             it.copy(listeningState = ListeningState.Listening)
                         }
                     } else {
+                        scope.launch { preferencesRepository.setMonitoringActive(false) }
                         stopServiceIfRunning()
                     }
                 }
                 is ModelLoadState.Error -> {
+                    scope.launch { preferencesRepository.setMonitoringActive(false) }
                     stopServiceIfRunning()
                     _state.update {
                         it.copy(

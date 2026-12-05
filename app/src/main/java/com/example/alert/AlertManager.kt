@@ -1,5 +1,6 @@
 package com.example.alert
 
+import android.app.ActivityOptions
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,6 +10,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
+import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -98,7 +100,8 @@ class AlertManager(private val context: Context) {
             ).apply {
                 description = lctx.getString(R.string.channel_alerts_desc)
                 enableLights(true)
-                enableVibration(false)
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0L, 40L)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
 
@@ -109,11 +112,13 @@ class AlertManager(private val context: Context) {
             ).apply {
                 description = lctx.getString(R.string.channel_alerts_urgent_desc)
                 enableLights(true)
-                enableVibration(false)
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0L, 50L)
                 setBypassDnd(false)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
 
+            notificationManager.deleteNotificationChannel(LEGACY_CHANNEL_ALERTS_URGENT_ID)
             notificationManager.createNotificationChannel(monitoringChannel)
             notificationManager.createNotificationChannel(standardAlertsChannel)
             notificationManager.createNotificationChannel(urgentAlertsChannel)
@@ -150,6 +155,7 @@ class AlertManager(private val context: Context) {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openAppPendingIntent)
             .addAction(
                 0,
@@ -182,11 +188,11 @@ class AlertManager(private val context: Context) {
             )
         }
 
-        // 2. Flashlight (strictly requires hardware availability AND explicit user consent)
+        // 2. Flashlight (strictly requires hardware availability AND explicit photosensitive consent)
         val wantFlashlight = config.effectiveFlashlight() &&
-            prefs.flashlightAlertEnabled &&
             prefs.flashlightConsentGranted &&
-            capabilities.hasFlashlightHardware
+            capabilities.hasFlashlightHardware &&
+            (prefs.flashlightAlertEnabled || config.flashlightEnabled || config.alertStyle == AlertStyle.FLASHING_LIGHT)
 
         val flashDurationSec = config.effectiveFlashDurationSeconds(prefs.flashDurationSeconds)
         val flashStarted = if (wantFlashlight) {
@@ -198,7 +204,7 @@ class AlertManager(private val context: Context) {
             false
         }
 
-        // 3. Full-Screen Alert (requires user consent + respects Android permission rules)
+        // 3. Full-Screen Alert (independent alarm activity via Android full-screen notification)
         val wantFullScreen = config.effectiveFullScreen() &&
             prefs.fullScreenAlertEnabled &&
             prefs.fullScreenConsentGranted
@@ -223,20 +229,26 @@ class AlertManager(private val context: Context) {
             AlertSessionBus.publishFullScreenAlert(payload)
         }
 
-        val shouldLaunchDirectly = wantFullScreen && (request.isAppInForeground || request.isPreview)
-        val canAttachFullScreenIntent = wantFullScreen &&
-            capabilities.canUseFullScreenIntent &&
-            (config.priority != AlertPriority.NORMAL || request.isPreview)
+        val canAttachFullScreenIntent = wantFullScreen && capabilities.canUseFullScreenIntent
+        val hasDirectActivityLaunchPrivilege =
+            request.isAppInForeground ||
+                request.isPreview ||
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+                capabilities.canDisplayOverOtherApps
+        val shouldLaunchDirectly = wantFullScreen && hasDirectActivityLaunchPrivilege
 
-        // 4. Android Notification (with Echo logo, sound name, time, Dismiss & Snooze)
-        val shouldPostNotification = prefs.notificationsEnabled &&
-            capabilities.canPostNotifications &&
-            (config.effectiveStandardNotification() || canAttachFullScreenIntent)
+        // 4. Android Notification (carries fullScreenIntent when allowed, or acts as high-priority heads-up fallback)
+        val shouldPostNotification = capabilities.canPostNotifications && (
+            canAttachFullScreenIntent ||
+                wantFullScreen ||
+                (prefs.notificationsEnabled && config.effectiveStandardNotification())
+            )
 
         if (shouldPostNotification) {
             postDetectionNotification(
                 payload = payload,
-                includeFullScreenIntent = canAttachFullScreenIntent
+                includeFullScreenIntent = canAttachFullScreenIntent,
+                isFullScreenAlarm = wantFullScreen
             )
         }
 
@@ -272,7 +284,8 @@ class AlertManager(private val context: Context) {
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_NO_USER_ACTION
             )
         }
         runCatching {
@@ -282,13 +295,14 @@ class AlertManager(private val context: Context) {
 
     private fun postDetectionNotification(
         payload: FullScreenAlertPayload,
-        includeFullScreenIntent: Boolean
+        includeFullScreenIntent: Boolean,
+        isFullScreenAlarm: Boolean
     ) {
         val lctx = localizedContext()
         val notificationId = payload.notificationId
         val formattedTime = LocaleHelper.formatTimeOnly(payload.timestampMillis, currentLanguage)
 
-        val openIntent = if (includeFullScreenIntent || payload.priority == AlertPriority.URGENT) {
+        val openIntent = if (isFullScreenAlarm || includeFullScreenIntent || payload.priority == AlertPriority.URGENT) {
             FullScreenAlertActivity.createIntent(context, payload).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
@@ -300,11 +314,9 @@ class AlertManager(private val context: Context) {
             }
         }
 
-        val openPendingIntent = PendingIntent.getActivity(
-            context,
-            notificationId,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val openPendingIntent = createActivityPendingIntent(
+            requestCode = notificationId,
+            intent = openIntent
         )
 
         val dismissIntent = Intent(context, NotificationDismissReceiver::class.java).apply {
@@ -319,19 +331,19 @@ class AlertManager(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val channelId = if (payload.priority == AlertPriority.URGENT) {
+        val channelId = if (isFullScreenAlarm || payload.priority == AlertPriority.URGENT) {
             CHANNEL_ALERTS_URGENT_ID
         } else {
             CHANNEL_ALERTS_ID
         }
 
-        val compatPriority = when (payload.priority) {
-            AlertPriority.URGENT -> NotificationCompat.PRIORITY_MAX
-            AlertPriority.HIGH -> NotificationCompat.PRIORITY_HIGH
-            AlertPriority.NORMAL -> NotificationCompat.PRIORITY_DEFAULT
+        val compatPriority = when {
+            isFullScreenAlarm || payload.priority == AlertPriority.URGENT -> NotificationCompat.PRIORITY_MAX
+            payload.priority == AlertPriority.HIGH -> NotificationCompat.PRIORITY_HIGH
+            else -> NotificationCompat.PRIORITY_DEFAULT
         }
 
-        val category = if (payload.priority == AlertPriority.URGENT && includeFullScreenIntent) {
+        val category = if (includeFullScreenIntent || isFullScreenAlarm) {
             NotificationCompat.CATEGORY_ALARM
         } else {
             NotificationCompat.CATEGORY_EVENT
@@ -345,10 +357,12 @@ class AlertManager(private val context: Context) {
             .setContentTitle(payload.soundName)
             .setContentText(bigText)
             .setSubText(timeLine)
+            .setTicker(payload.alertMessage)
             .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
             .setPriority(compatPriority)
             .setCategory(category)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOnlyAlertOnce(false)
             .setAutoCancel(true)
             .setWhen(payload.timestampMillis)
             .setShowWhen(true)
@@ -389,11 +403,9 @@ class AlertManager(private val context: Context) {
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
-            val fsPendingIntent = PendingIntent.getActivity(
-                context,
-                notificationId + 500,
-                fsIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            val fsPendingIntent = createActivityPendingIntent(
+                requestCode = notificationId + 500,
+                intent = fsIntent
             )
             builder.setFullScreenIntent(fsPendingIntent, true)
         }
@@ -487,10 +499,35 @@ class AlertManager(private val context: Context) {
         }
     }
 
+    private fun createActivityPendingIntent(requestCode: Int, intent: Intent): PendingIntent {
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val optionsBundle: Bundle? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            runCatching {
+                val mode = if (Build.VERSION.SDK_INT >= 36) {
+                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
+                } else {
+                    @Suppress("DEPRECATION")
+                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                }
+                ActivityOptions.makeBasic()
+                    .setPendingIntentCreatorBackgroundActivityStartMode(mode)
+                    .toBundle()
+            }.getOrNull()
+        } else {
+            null
+        }
+        return if (optionsBundle != null) {
+            PendingIntent.getActivity(context, requestCode, intent, flags, optionsBundle)
+        } else {
+            PendingIntent.getActivity(context, requestCode, intent, flags)
+        }
+    }
+
     companion object {
         const val CHANNEL_MONITORING_ID = "soundaware_monitoring"
         const val CHANNEL_ALERTS_ID = "soundaware_alerts"
-        const val CHANNEL_ALERTS_URGENT_ID = "soundaware_alerts_urgent"
+        private const val LEGACY_CHANNEL_ALERTS_URGENT_ID = "soundaware_alerts_urgent"
+        const val CHANNEL_ALERTS_URGENT_ID = "soundaware_alerts_urgent_v2"
         const val MONITORING_NOTIFICATION_ID = 1001
         private const val ALERT_NOTIFICATION_BASE_ID = 2000
         private const val CUSTOM_ALERT_NOTIFICATION_BASE_ID = 3000

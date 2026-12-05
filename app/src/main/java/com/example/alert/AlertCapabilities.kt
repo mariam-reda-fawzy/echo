@@ -9,6 +9,7 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
@@ -21,17 +22,48 @@ data class AlertCapabilitiesSnapshot(
     val hasPostNotificationsPermission: Boolean = true,
     val areSystemNotificationsEnabled: Boolean = true,
     val canUseFullScreenIntent: Boolean = true,
-    val isDoNotDisturbActive: Boolean = false
+    val canDisplayOverOtherApps: Boolean = false,
+    val isDoNotDisturbActive: Boolean = false,
+    val isIgnoringBatteryOptimizations: Boolean = true,
+    val manufacturerName: String = Build.MANUFACTURER.orEmpty()
 ) {
     val canPostNotifications: Boolean
         get() = hasPostNotificationsPermission && areSystemNotificationsEnabled
+
+    val isAggressiveOem: Boolean
+        get() = AlertCapabilities.isAggressiveOemManufacturer(manufacturerName)
 }
 
 object AlertCapabilities {
 
+    private val AGGRESSIVE_OEM_NAMES = setOf(
+        "samsung",
+        "xiaomi",
+        "redmi",
+        "poco",
+        "huawei",
+        "honor",
+        "oppo",
+        "realme",
+        "oneplus",
+        "vivo",
+        "iqoo",
+        "asus",
+        "tecno",
+        "infinix"
+    )
+
+    fun isAggressiveOemManufacturer(manufacturer: String?): Boolean {
+        val normalized = manufacturer?.trim()?.lowercase().orEmpty()
+        if (normalized.isEmpty()) return false
+        return AGGRESSIVE_OEM_NAMES.any { normalized.contains(it) }
+    }
+
     fun inspect(context: Context): AlertCapabilitiesSnapshot {
         val notificationManager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        val powerManager =
+            context.getSystemService(Context.POWER_SERVICE) as? PowerManager
 
         val hasFlash = detectFlashlightHardware(context)
         val hasVibrator = detectVibrator(context)
@@ -65,13 +97,30 @@ object AlertCapabilities {
             false
         }
 
+        val ignoringBatteryOptimizations = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && powerManager != null) {
+            runCatching {
+                powerManager.isIgnoringBatteryOptimizations(context.packageName)
+            }.getOrDefault(true)
+        } else {
+            true
+        }
+
+        val canDrawOverlays = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            runCatching { Settings.canDrawOverlays(context) }.getOrDefault(false)
+        } else {
+            true
+        }
+
         return AlertCapabilitiesSnapshot(
             hasFlashlightHardware = hasFlash,
             hasVibrator = hasVibrator,
             hasPostNotificationsPermission = hasPostPermission,
             areSystemNotificationsEnabled = systemNotificationsEnabled,
             canUseFullScreenIntent = fullScreenAllowed,
-            isDoNotDisturbActive = dndActive
+            canDisplayOverOtherApps = canDrawOverlays,
+            isDoNotDisturbActive = dndActive,
+            isIgnoringBatteryOptimizations = ignoringBatteryOptimizations,
+            manufacturerName = Build.MANUFACTURER.orEmpty()
         )
     }
 
@@ -121,6 +170,46 @@ object AlertCapabilities {
     fun openNotificationSettings(context: Context) {
         val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
             putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
+    fun openBatteryOptimizationSettings(context: Context) {
+        val primary = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        } else {
+            Intent(Settings.ACTION_SETTINGS)
+        }.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(primary) }
+            .onFailure { openAppInfoSettings(context) }
+    }
+
+    fun openOverlayPermissionSettings(context: Context) {
+        val primary = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.fromParts("package", context.packageName, null)
+            )
+        } else {
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", context.packageName, null)
+            )
+        }.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(primary) }
+            .onFailure { openAppInfoSettings(context) }
+    }
+
+    fun openAppInfoSettings(context: Context) {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null)
+        ).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching { context.startActivity(intent) }

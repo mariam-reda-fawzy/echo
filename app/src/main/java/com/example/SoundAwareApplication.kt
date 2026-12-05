@@ -1,6 +1,8 @@
 package com.example
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
 import com.example.alert.AlertManager
 import com.example.audio.SoundMonitoringController
 import com.example.audio.YamnetModelManager
@@ -13,6 +15,8 @@ import com.example.data.repository.DetectionHistoryRepository
 import com.example.data.repository.UserPreferencesRepository
 
 class SoundAwareApplication : Application() {
+
+    private var startedMainActivityCount = 0
 
     val database: SoundAwareDatabase by lazy {
         SoundAwareDatabase.getInstance(this)
@@ -65,5 +69,29 @@ class SoundAwareApplication : Application() {
         super.onCreate()
         alertManager.ensureNotificationChannels()
         monitoringController.warmupModel()
+
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityStarted(activity: Activity) {
+                if (activity is MainActivity) {
+                    startedMainActivityCount++
+                    monitoringController.setAppInForeground(startedMainActivityCount > 0)
+                }
+            }
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) {
+                if (activity is MainActivity) {
+                    startedMainActivityCount = (startedMainActivityCount - 1).coerceAtLeast(0)
+                    monitoringController.setAppInForeground(startedMainActivityCount > 0)
+                }
+            }
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) {
+                if (activity is MainActivity && startedMainActivityCount == 0) {
+                    monitoringController.setAppInForeground(false)
+                }
+            }
+        })
     }
 }

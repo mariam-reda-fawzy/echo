@@ -206,12 +206,10 @@ private fun EchoAppContent(
     var editingCustomSound by remember { mutableStateOf<CustomSoundEntity?>(null) }
     var showFullAlertDialog by remember { mutableStateOf(false) }
 
-    // Automatically open high-visibility alert dialog on urgent detections if enabled
+    // Clear manual expanded banner dialog when activeAlert is dismissed
     val activeAlert = uiState.monitoring.activeAlert
-    LaunchedEffect(activeAlert?.timestampMillis) {
-        if (activeAlert != null && activeAlert.isHighPriority && uiState.preferences.visualAlertOverlayEnabled) {
-            showFullAlertDialog = true
-        } else if (activeAlert == null) {
+    LaunchedEffect(activeAlert) {
+        if (activeAlert == null) {
             showFullAlertDialog = false
         }
     }
@@ -258,6 +256,7 @@ private fun EchoAppContent(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasNotificationPermission = granted
+        viewModel.refreshCapabilities()
     }
 
     val audioFilePickerLauncher = rememberLauncherForActivityResult(
@@ -507,6 +506,18 @@ private fun EchoAppContent(
                                 },
                                 onNavigateToHistory = {
                                     navigateToDestination(TopLevelDestination.HISTORY)
+                                },
+                                onOpenFullScreenIntentSettings = {
+                                    AlertCapabilities.openFullScreenIntentSettings(baseContext)
+                                },
+                                onOpenNotificationSettings = {
+                                    AlertCapabilities.openNotificationSettings(baseContext)
+                                },
+                                onOpenBatterySettings = {
+                                    AlertCapabilities.openBatteryOptimizationSettings(baseContext)
+                                },
+                                onOpenOverlaySettings = {
+                                    AlertCapabilities.openOverlayPermissionSettings(baseContext)
                                 }
                             )
                         }
@@ -539,7 +550,7 @@ private fun EchoAppContent(
                                 onGrantFullScreenConsent = viewModel::grantFullScreenConsent,
                                 onPreviewSoundAlert = { category, customSound, config ->
                                     viewModel.previewSoundAlert(category, customSound, config)
-                                    if (config.effectiveFullScreen()) {
+                                    if (!config.effectiveFullScreen()) {
                                         showFullAlertDialog = true
                                     }
                                 },
@@ -565,7 +576,9 @@ private fun EchoAppContent(
                                 onStopLiveTest = viewModel::stopLiveTestCustomSound,
                                 onTriggerAlertPreview = { sound ->
                                     viewModel.triggerCustomSoundAlertPreview(sound)
-                                    showFullAlertDialog = true
+                                    if (!sound.toAlertConfig().effectiveFullScreen()) {
+                                        showFullAlertDialog = true
+                                    }
                                 }
                             )
                         }
@@ -653,6 +666,15 @@ private fun EchoAppContent(
                                 onOpenNotificationSettings = {
                                     AlertCapabilities.openNotificationSettings(baseContext)
                                 },
+                                onOpenBatterySettings = {
+                                    AlertCapabilities.openBatteryOptimizationSettings(baseContext)
+                                },
+                                onOpenOverlaySettings = {
+                                    AlertCapabilities.openOverlayPermissionSettings(baseContext)
+                                },
+                                onOpenAppInfoSettings = {
+                                    AlertCapabilities.openAppInfoSettings(baseContext)
+                                },
                                 onNotificationsEnabledChange = { enabled ->
                                     viewModel.setNotificationsEnabled(enabled)
                                     if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission) {
@@ -697,9 +719,9 @@ private fun EchoAppContent(
                                         flashlightConsentGranted = flashConsent,
                                         fullScreenConsentGranted = fsConsent
                                     )
-                                    if (style == com.example.model.AlertStyle.FULL_SCREEN_ALERT ||
+                                    val opensFullScreenActivity = style == com.example.model.AlertStyle.FULL_SCREEN_ALERT ||
                                         (style == com.example.model.AlertStyle.COMBINED && combined.fullScreen)
-                                    ) {
+                                    if (!opensFullScreenActivity) {
                                         showFullAlertDialog = true
                                     }
                                 },

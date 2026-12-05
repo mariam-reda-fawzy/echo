@@ -378,9 +378,19 @@ fun SoundAlertConfigDialog(
                         }
                     }
 
-                    if ((style == AlertStyle.FULL_SCREEN_ALERT || (style == AlertStyle.COMBINED && fullScreenEnabled)) &&
-                        !capabilities.canUseFullScreenIntent
-                    ) {
+                    val fullScreenSelected =
+                        style == AlertStyle.FULL_SCREEN_ALERT || (style == AlertStyle.COMBINED && fullScreenEnabled)
+                    if (fullScreenSelected && !capabilities.canDisplayOverOtherApps) {
+                        SystemStatusNoticeCard(
+                            icon = Icons.Rounded.WarningAmber,
+                            title = echoString(R.string.status_overlay_blocked_title),
+                            body = echoString(R.string.status_overlay_blocked_body),
+                            actionLabel = echoString(R.string.action_allow_overlay_apps),
+                            onActionClick = { AlertCapabilities.openOverlayPermissionSettings(context) }
+                        )
+                    }
+
+                    if (fullScreenSelected && !capabilities.canUseFullScreenIntent) {
                         SystemStatusNoticeCard(
                             icon = Icons.Rounded.WarningAmber,
                             title = echoString(R.string.status_fullscreen_blocked_title),

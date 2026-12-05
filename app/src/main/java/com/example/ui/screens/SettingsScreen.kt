@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
@@ -89,6 +90,9 @@ fun SettingsScreen(
     onOpenCustomizeAlerts: () -> Unit,
     onOpenFullScreenIntentSettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onOpenBatterySettings: () -> Unit,
+    onOpenOverlaySettings: () -> Unit,
+    onOpenAppInfoSettings: () -> Unit,
     onNotificationsEnabledChange: (Boolean) -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onVibrationEnabledChange: (Boolean) -> Unit,
@@ -400,6 +404,116 @@ fun SettingsScreen(
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
+                }
+            }
+
+            // 1C. Background & Lock-Screen Reliability Section
+            SettingsSectionCard(
+                title = echoString(R.string.settings_background_reliability_title),
+                icon = Icons.Rounded.BatteryChargingFull,
+                modifier = Modifier.testTag("settings_background_reliability_card")
+            ) {
+                Text(
+                    text = echoString(R.string.settings_background_reliability_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CapabilityStatusChip(
+                        icon = Icons.Rounded.BatteryChargingFull,
+                        label = if (capabilities.isIgnoringBatteryOptimizations) {
+                            echoString(R.string.status_battery_unrestricted)
+                        } else {
+                            echoString(R.string.status_battery_optimized)
+                        },
+                        isReady = capabilities.isIgnoringBatteryOptimizations
+                    )
+                    CapabilityStatusChip(
+                        icon = Icons.Rounded.Fullscreen,
+                        label = if (capabilities.canUseFullScreenIntent) {
+                            echoString(R.string.status_fullscreen_ready)
+                        } else {
+                            echoString(R.string.status_fullscreen_blocked_title)
+                        },
+                        isReady = capabilities.canUseFullScreenIntent
+                    )
+                    CapabilityStatusChip(
+                        icon = Icons.Rounded.Fullscreen,
+                        label = if (capabilities.canDisplayOverOtherApps) {
+                            echoString(R.string.status_overlay_ready)
+                        } else {
+                            echoString(R.string.status_overlay_needed)
+                        },
+                        isReady = capabilities.canDisplayOverOtherApps
+                    )
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (!capabilities.canDisplayOverOtherApps) {
+                        OutlinedButton(
+                            onClick = onOpenOverlaySettings,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.testTag("settings_overlay_button")
+                        ) {
+                            Text(echoString(R.string.action_allow_overlay_apps))
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = onOpenBatterySettings,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.testTag("settings_battery_button")
+                    ) {
+                        Text(echoString(R.string.action_open_battery_settings))
+                    }
+                    OutlinedButton(
+                        onClick = onOpenAppInfoSettings,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.testTag("settings_app_info_button")
+                    ) {
+                        Text(echoString(R.string.action_open_app_info))
+                    }
+                    if (!capabilities.canUseFullScreenIntent) {
+                        OutlinedButton(
+                            onClick = onOpenFullScreenIntentSettings,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.testTag("settings_fullscreen_perm_button")
+                        ) {
+                            Text(echoString(R.string.action_allow_fullscreen_system))
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = echoString(R.string.device_restriction_android_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (capabilities.isAggressiveOem || !capabilities.isIgnoringBatteryOptimizations) {
+                            val oemName = capabilities.manufacturerName.ifBlank { "Android" }
+                            Text(
+                                text = echoString(R.string.device_restriction_oem_note, oemName),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
                 }
             }
 

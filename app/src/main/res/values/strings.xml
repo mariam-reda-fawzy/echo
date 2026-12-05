@@ -365,4 +365,22 @@
     <string name="badge_fullscreen">Full-Screen</string>
     <string name="badge_combined">Combined</string>
     <string name="badge_notification">Notification</string>
+
+    <!-- Background Reliability & Device Restrictions -->
+    <string name="settings_background_reliability_title">Background &amp; Lock-Screen Reliability</string>
+    <string name="settings_background_reliability_desc">Echo uses a persistent microphone service so sound recognition and alerts continue when you switch apps, lock your phone, or swipe Echo from recent apps.</string>
+    <string name="status_battery_unrestricted">Battery unrestricted</string>
+    <string name="status_battery_optimized">Battery optimized (may pause)</string>
+    <string name="status_overlay_ready">Interrupt active apps allowed</string>
+    <string name="status_overlay_needed">Display over other apps needed</string>
+    <string name="status_overlay_blocked_title">Allow Display over other apps</string>
+    <string name="status_overlay_blocked_body">Android 10+ allows full-screen lock-screen alarms automatically, but blocks interrupting an unlocked open app unless Display over other apps is granted.</string>
+    <string name="action_allow_overlay_apps">Display Over Other Apps</string>
+    <string name="action_open_battery_settings">Battery Settings</string>
+    <string name="action_open_app_info">App Info &amp; Battery</string>
+    <string name="device_restriction_android_note">When Display over other apps is allowed, Echo shows its full-screen alert immediately over any active app (videos, chats, browser, games, or home screen). Without it, Android 10+ shows full-screen on lock screen and a priority heads-up banner while unlocked.</string>
+    <string name="device_restriction_oem_note">On %1$s devices, aggressive battery optimization or background pop-up limits may pause Echo or block screen interruptions. Set Battery to Unrestricted and allow background pop-up windows in App Info.</string>
+    <string name="home_background_active_banner">Background monitoring active — Echo keeps listening if you switch apps or lock your screen.</string>
+    <string name="home_setup_checklist_title">Improve background &amp; lock-screen alerts</string>
+    <string name="home_setup_checklist_body">Allow Display over other apps, full-screen alerts, and unrestricted battery so Echo interrupts any screen immediately without opening the app.</string>
 </resources>

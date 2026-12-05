@@ -365,4 +365,22 @@
     <string name="badge_fullscreen">ملء الشاشة</string>
     <string name="badge_combined">مدمج</string>
     <string name="badge_notification">إشعار</string>
+
+    <!-- Background Reliability & Device Restrictions -->
+    <string name="settings_background_reliability_title">الموثوقية في الخلفية وشاشة القفل</string>
+    <string name="settings_background_reliability_desc">يستخدم Echo خدمة ميكروفون مستمرة لتواصل العمل وإطلاق التنبيهات عند فتح تطبيقات أخرى أو قفل الهاتف أو إزالة التطبيق من التطبيقات الحديثة.</string>
+    <string name="status_battery_unrestricted">البطارية غير مقيدة</string>
+    <string name="status_battery_optimized">تحسين البطارية مفعّل (قد يوقف الاستماع)</string>
+    <string name="status_overlay_ready">المقاطعة فوق التطبيقات مفعّلة</string>
+    <string name="status_overlay_needed">يلزم إذن العرض فوق التطبيقات</string>
+    <string name="status_overlay_blocked_title">اسمح بالعرض فوق التطبيقات الأخرى</string>
+    <string name="status_overlay_blocked_body">يسمح أندرويد ١٠+ بظهور تنبيه ملء الشاشة على شاشة القفل، لكنه يمنع الظهور فوق التطبيقات المفتوحة إلا بعد السماح بالعرض فوق التطبيقات الأخرى.</string>
+    <string name="action_allow_overlay_apps">العرض فوق التطبيقات</string>
+    <string name="action_open_battery_settings">إعدادات البطارية</string>
+    <string name="action_open_app_info">معلومات التطبيق والبطارية</string>
+    <string name="device_restriction_android_note">عند السماح بالعرض فوق التطبيقات الأخرى، يعرض Echo شاشة التنبيه الكاملة فورًا فوق أي تطبيق مفتوح (الفيديو أو المحادثات أو المتصفح أو الألعاب أو الشاشة الرئيسية). ودونه يظهر بملء الشاشة على شاشة القفل، وبإشعار منبثق عالي الأولوية أثناء الاستخدام.</string>
+    <string name="device_restriction_oem_note">على أجهزة %1$s قد تمنع قيود البطارية أو قيود النوافذ في الخلفية ظهور التنبيهات. اضبط البطارية على «غير مقيد» واسمح بالنوافذ المنبثقة في الخلفية من معلومات التطبيق.</string>
+    <string name="home_background_active_banner">المراقبة في الخلفية نشطة — يستمر Echo في الاستماع عند تبديل التطبيقات أو قفل الشاشة.</string>
+    <string name="home_setup_checklist_title">تحسين تنبيهات الخلفية وشاشة القفل</string>
+    <string name="home_setup_checklist_body">اسمح بالعرض فوق التطبيقات وتنبيهات ملء الشاشة وبطارية غير مقيدة ليظهر التنبيه فوق أي شاشة فورًا دون فتح Echo.</string>
 </resources>
